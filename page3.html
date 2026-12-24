@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>حركات الإخراج - نظام مخزن المستلزمات الطبية</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-type="out">
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <div class="navbar-brand-icon">🏥</div>
+      <div>
+        <div style="font-weight:700; color:var(--primary-color);">مستشفى أجا النموذجي</div>
+        <div style="font-size:0.75rem; color:var(--text-secondary);">حركات الإخراج</div>
+      </div>
+    </div>
+    <ul class="navbar-nav">
+      <li><a href="index.html">الرئيسية</a></li>
+      <li><a href="page1.html">الأصناف</a></li>
+      <li><a href="page2.html">حركات الإدخال</a></li>
+      <li><a href="page3.html" class="active">حركات الإخراج</a></li>
+      <li><a href="page4.html">التقارير</a></li>
+      <li><a href="page5.html">الجرد</a></li>
+    </ul>
+    <div class="navbar-actions">
+      <button class="btn-icon" title="القائمة">
+        ☰
+      </button>
+      <button class="mobile-menu-toggle" id="mobile-menu-toggle">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Sidebar (Mobile) -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <h3>القائمة الرئيسية</h3>
+    </div>
+    <ul class="sidebar-menu">
+      <li class="sidebar-item" onclick="location.href='index.html'"><span class="icon">🏠</span> الرئيسية</li>
+      <li class="sidebar-item" onclick="location.href='page1.html'"><span class="icon">📦</span> إدارة الأصناف</li>
+      <li class="sidebar-item" onclick="location.href='page2.html'"><span class="icon">📥</span> حركات الإدخال</li>
+      <li class="sidebar-item active" onclick="location.href='page3.html'"><span class="icon">📤</span> حركات الإخراج</li>
+      <li class="sidebar-item" onclick="location.href='page4.html'"><span class="icon">📊</span> تقرير المستلزمات</li>
+      <li class="sidebar-item" onclick="location.href='page5.html'"><span class="icon">🧮</span> الجرد</li>
+    </ul>
+    <div class="sidebar-footer">
+      <div>وزارة الصحة والسكان</div>
+      <div style="font-size:0.75rem; margin-top:0.25rem;">مستشفى أجا النموذجي</div>
+    </div>
+  </aside>
+
+  <div id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <div class="container">
+      <!-- Page Header -->
+      <div class="page-header">
+        <div>
+          <h1><span class="icon" id="page-icon">📤</span> <span id="page-title">حركات الإخراج</span></h1>
+          <p style="color:var(--text-secondary); font-size:0.9rem; margin-top:0.25rem;">تسجيل ومتابعة جميع الأصناف الخارجة من المخزن الطبي مع التحقق من توفر الكمية</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" id="btn-add-movement">➕ إضافة حركة إخراج</button>
+        </div>
+      </div>
+
+      <!-- Stats Cards -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon">📤</div>
+          <div class="stat-value" id="stat-movement-qty">0</div>
+          <div class="stat-label">إجمالي الكمية المخرجة</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">📋</div>
+          <div class="stat-value" id="stat-movement-count">0</div>
+          <div class="stat-label">عدد الحركات المسجلة</div>
+        </div>
+      </div>
+
+      <!-- Search & Table -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">سجل حركات الإخراج</span>
+          <div class="search-box" style="max-width:300px;">
+            <input type="text" id="movement-search" placeholder="البحث باسم الصنف أو رقم الاذن...">
+            <span class="search-icon">🔍</span>
+          </div>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <div class="table-container">
+            <div id="movements-table-body">
+              <!-- Table injected by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Add/Edit Movement Modal -->
+  <div class="modal-overlay" id="modal-movement">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">✏️ <span id="modal-movement-title">إضافة حركة إخراج جديدة</span></div>
+        <button class="modal-close" onclick="closeModal('modal-movement')">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="movement-form" novalidate>
+          <input type="hidden" name="movement-type" id="movement-type" value="out">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">رقم الحركة (توليد تلقائي)</label>
+              <input type="text" name="movementId" class="form-control" placeholder="يُولد تلقائياً" readonly>
+            </div>
+            <div class="form-group">
+              <label class="form-label">اختر الصنف</label>
+              <select name="movementItem" id="movement-item" class="form-control" required>
+                <option value="">اختر صنفًا من القائمة</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">الكمية المخرجة</label>
+              <input type="number" name="movementQuantity" id="movement-quantity" class="form-control" min="1" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">الكمية المتوفرة بالنظام</label>
+              <input type="number" name="movementSystemQty" id="movement-system-qty" class="form-control" readonly>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">تاريخ الحركة</label>
+              <input type="date" name="movementDate" id="movement-date" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">رقم الاذن</label>
+              <input type="text" name="movementReason" id="movement-reason" class="form-control" placeholder="رقم إذن الصرف" required>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" id="btn-reset-movement">إعادة تعيين</button>
+            <button type="button" class="btn btn-primary" id="btn-save-movement">حفظ</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="js/app.js"></script>
+  <script>
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      if (m) m.classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    const toggle = document.getElementById('mobile-menu-toggle');
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('sidebar-overlay');
+    toggle.addEventListener('click', () => {
+      sidebar.classList.add('open');
+      overlay.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    });
+    overlay.addEventListener('click', () => {
+      sidebar.classList.remove('open');
+      overlay.classList.remove('open');
+      document.body.style.overflow = '';
+    });
+  </script>
+</body>
+</html>

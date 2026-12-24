@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تقرير المستلزمات الطبية - نظام المخزون</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    /* ===== Report Page Professional Styles ===== */
+    .report-hero {
+      background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+      color: #fff;
+      border-radius: var(--radius-lg);
+      padding: 2.5rem 2rem;
+      margin-bottom: 2rem;
+      position: relative;
+      overflow: hidden;
+      box-shadow: var(--shadow-md);
+    }
+
+    .report-hero::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -10%;
+      width: 300px;
+      height: 300px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 50%;
+      filter: blur(40px);
+    }
+
+    .report-hero-content {
+      position: relative;
+      z-index: 1;
+      max-width: 800px;
+    }
+
+    .report-hero .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      padding: 0.5rem 1rem;
+      border-radius: 2rem;
+      font-size: 0.875rem;
+      margin-bottom: 1rem;
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .report-hero h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      margin: 0 0 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .report-hero p {
+      font-size: 1rem;
+      opacity: 0.95;
+      margin: 0;
+      line-height: 1.6;
+    }
+
+    /* Stats Grid - Enhanced */
+    .report-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 2rem;
+    }
+
+    .stat-card-report {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      box-shadow: var(--shadow-sm);
+      transition: var(--transition);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card-report:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-md);
+      border-color: var(--primary-color);
+    }
+
+    .stat-card-report::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 4px;
+      height: 100%;
+      background: var(--primary-color);
+    }
+
+    .stat-card-report.low-stock::before { background: var(--danger-color); }
+    .stat-card-report.success::before { background: var(--success-color); }
+    .stat-card-report.warning::before { background: var(--warning-color); }
+
+    .stat-icon-report {
+      width: 56px;
+      height: 56px;
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      flex-shrink: 0;
+    }
+
+    .stat-icon-report.bg-primary { background: var(--primary-light); color: var(--primary-color); }
+    .stat-icon-report.bg-danger { background: var(--danger-light); color: var(--danger-color); }
+    .stat-icon-report.bg-success { background: var(--success-light); color: var(--success-color); }
+    .stat-icon-report.bg-info { background: var(--info-light); color: var(--info-color); }
+
+    .stat-content-report {
+      flex: 1;
+    }
+
+    .stat-value-report {
+      font-size: 1.75rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      display: block;
+      line-height: 1.2;
+    }
+
+    .stat-label-report {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      display: block;
+      margin-top: 0.25rem;
+    }
+
+    .stat-trend-report {
+      font-size: 0.75rem;
+      font-weight: 700;
+      margin-top: 0.5rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 1rem;
+      display: inline-block;
+    }
+
+    .stat-trend-report.up { background: var(--success-light); color: var(--success-color); }
+    .stat-trend-report.down { background: var(--danger-light); color: var(--danger-color); }
+    .stat-trend-report.neutral { background: #e9ecef; color: var(--secondary-color); }
+
+    /* Controls & Filters */
+    .report-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 0.5rem 1rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .filter-label {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .action-group-report {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    /* Chart Section */
+    .chart-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 2rem;
+      overflow: hidden;
+    }
+
+    .chart-header {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .chart-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .chart-body {
+      padding: 1.5rem;
+    }
+
+    .chart-container {
+      height: 260px;
+      position: relative;
+    }
+
+    /* Bar Chart */
+    .bar-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.75rem;
+      height: 100%;
+      padding-bottom: 2rem;
+    }
+
+    .bar-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .bar-fill {
+      flex: 1;
+      background: linear-gradient(to top, var(--primary-color), var(--primary-light));
+      border-radius: 4px 4px 0 0;
+      transition: height 0.6s ease;
+      position: relative;
+      min-height: 20px;
+    }
+
+    .bar-fill:hover {
+      filter: brightness(1.1);
+    }
+
+    .bar-label {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .bar-value {
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* Donut Chart */
+    .donut-chart {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2rem;
+      height: 100%;
+    }
+
+    .donut-wrapper {
+      position: relative;
+      width: 160px;
+      height: 160px;
+    }
+
+    .donut-svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .donut-circle {
+      fill: none;
+      stroke-width: 14;
+      stroke-linecap: round;
+    }
+
+    .donut-track { stroke: #e9ecef; }
+    .donut-progress { stroke: var(--primary-color); transition: stroke-dashoffset 0.8s ease; }
+
+    .donut-center {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    .donut-center-value {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      display: block;
+    }
+
+    .donut-center-label {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      display: block;
+      margin-top: 0.25rem;
+    }
+
+    .donut-legend {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.9rem;
+    }
+
+    .legend-color {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+    }
+
+    /* Table Section */
+    .table-section {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .table-section-header {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #f8f9fa;
+    }
+
+    .table-section-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .report-table-responsive {
+      overflow-x: auto;
+    }
+
+    .report-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    .report-table th {
+      background: #fff;
+      color: var(--text-secondary);
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 0.75rem;
+      padding: 1rem;
+      text-align: right;
+      border-bottom: 2px solid var(--border-color);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .report-table td {
+      padding: 1rem;
+      text-align: right;
+      border-bottom: 1px solid var(--border-color);
+      color: var(--text-primary);
+    }
+
+    .report-table tbody tr:hover {
+      background: var(--primary-light);
+    }
+
+    .report-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .stock-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 0.8rem;
+      border-radius: 2rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .stock-ok { background: var(--success-light); color: var(--success-color); }
+    .stock-low { background: var(--danger-light); color: var(--danger-color); }
+    .stock-out { background: #f1f1f1; color: var(--secondary-color); }
+
+    .price-cell {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    /* Empty State */
+    .report-empty {
+      text-align: center;
+      padding: 4rem 1rem;
+      color: var(--text-secondary);
+    }
+
+    .report-empty .icon {
+      font-size: 4rem;
+      margin-bottom: 1.5rem;
+      opacity: 0.4;
+      display: block;
+    }
+
+    .report-empty h3 {
+      font-size: 1.5rem;
+      color: var(--text-primary);
+      margin-bottom: 0.5rem;
+    }
+
+    .report-empty p {
+      font-size: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    /* Print */
+    @media print {
+      .navbar, .sidebar, #sidebar-overlay, .toast-container, .modal, .btn, .action-group-report, .filter-group {
+        display: none !important;
+      }
+      .main-content { padding: 0; margin-top: 0; }
+      .container { max-width: 100%; padding: 0; }
+      .card, .stat-card-report, .chart-card, .table-section {
+        box-shadow: none;
+        border: none;
+        border-radius: 0;
+        break-inside: avoid;
+      }
+      .report-hero { background: var(--primary-color) !important; color: #fff; -webkit-print-color-adjust: exact; }
+    }
+
+    @media (max-width: 767px) {
+      .report-hero h1 { font-size: 1.5rem; }
+      .report-stats { grid-template-columns: 1fr; }
+      .bar-label { height: 40px; font-size: 0.7rem; }
+      .donut-chart { flex-direction: column; }
+      .report-controls { flex-direction: column; align-items: stretch; }
+      .filter-group { justify-content: center; }
+      .action-group-report { width: 100%; justify-content: space-between; }
+      .action-group-report .btn { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <div class="navbar-brand-icon">🏥</div>
+      <div>
+        <div style="font-weight:700; color:var(--primary-color);">مستشفى أجا النموذجي</div>
+        <div style="font-size:0.75rem; color:var(--text-secondary);">تقرير المستلزمات الطبية</div>
+      </div>
+    </div>
+    <ul class="navbar-nav">
+      <li><a href="index.html">الرئيسية</a></li>
+      <li><a href="page1.html">الأصناف</a></li>
+      <li><a href="page2.html">حركات الإدخال</a></li>
+      <li><a href="page3.html">حركات الإخراج</a></li>
+      <li><a href="page4.html" class="active">تقرير المستلزمات</a></li>
+      <li><a href="page5.html">الجرد</a></li>
+    </ul>
+    <div class="navbar-actions">
+      <button class="btn-icon" title="القائمة">
+        ☰
+      </button>
+      <button class="mobile-menu-toggle" id="mobile-menu-toggle">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Sidebar (Mobile) -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <h3>القائمة الرئيسية</h3>
+    </div>
+    <ul class="sidebar-menu">
+      <li class="sidebar-item" onclick="location.href='index.html'"><span class="icon">🏠</span> الرئيسية</li>
+      <li class="sidebar-item" onclick="location.href='page1.html'"><span class="icon">📦</span> إدارة الأصناف</li>
+      <li class="sidebar-item" onclick="location.href='page2.html'"><span class="icon">📥</span> حركات الإدخال</li>
+      <li class="sidebar-item" onclick="location.href='page3.html'"><span class="icon">📤</span> حركات الإخراج</li>
+      <li class="sidebar-item active" onclick="location.href='page4.html'"><span class="icon">📊</span> تقرير المستلزمات</li>
+      <li class="sidebar-item" onclick="location.href='page5.html'"><span class="icon">🧮</span> الجرد</li>
+    </ul>
+    <div class="sidebar-footer">
+      <div>وزارة الصحة والسكان</div>
+      <div style="font-size:0.75rem; margin-top:0.25rem;">مستشفى أجا النموذجي</div>
+    </div>
+  </aside>
+
+  <div id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <div class="container">
+
+      <!-- Report Hero -->
+      <section class="report-hero">
+        <div class="report-hero-content">
+          <div class="badge">📊 تقرير المخزون الطبي</div>
+          <h1>تقرير المستلزمات الطبية</h1>
+          <p>حالة المخزونurrentة في <strong>مستشفى أجا النموذجي</strong> تحت إشراف <strong>وزارة الصحة والسكان</strong>. يشمل التقرير جميع الأصناف، الرصيدurrent، القيم المالية، ومتابعة المخزون المنخفض.</p>
+        </div>
+      </section>
+
+      <!-- Summary Stats -->
+      <div class="report-stats">
+        <div class="stat-card-report success">
+          <div class="stat-icon-report bg-success">📦</div>
+          <div class="stat-content-report">
+            <span class="stat-value-report" id="stat-report-total-items">0</span>
+            <span class="stat-label-report">إجمالي الأصناف المسجلة</span>
+          </div>
+        </div>
+        <div class="stat-card-report danger">
+          <div class="stat-icon-report bg-danger">⚠️</div>
+          <div class="stat-content-report">
+            <span class="stat-value-report" id="stat-report-low-stock">0</span>
+            <span class="stat-label-report">أصناف بحاجة لإعادة طلب</span>
+            <span class="stat-trend-report down">requires attention</span>
+          </div>
+        </div>
+        <div class="stat-card-report info">
+          <div class="stat-icon-report bg-info">🔢</div>
+          <div class="stat-content-report">
+            <span class="stat-value-report" id="stat-report-total-qty">0</span>
+            <span class="stat-label-report">إجمالي الكمية المتوفرة</span>
+          </div>
+        </div>
+        <div class="stat-card-report primary">
+          <div class="stat-icon-report bg-primary">💰</div>
+          <div class="stat-content-report">
+            <span class="stat-value-report" id="stat-report-total-value">0.00</span>
+            <span class="stat-label-report">القيمة الإجمالية للمخزون</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="report-controls">
+        <div class="filter-group">
+          <span class="filter-label">تصفية حسب:</span>
+          <select id="report-filter" class="form-control" style="padding:0.4rem 0.75rem; font-size:0.9rem;">
+            <option value="all">جميع التصنيفات</option>
+          </select>
+        </div>
+        <div class="action-group-report">
+          <button class="btn btn-outline" onclick="exportReportCSV()">📥 تصدير CSV</button>
+          <button class="btn btn-primary" onclick="window.print()">🖨️ طباعة التقرير</button>
+        </div>
+      </div>
+
+      <!-- Charts Section -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <span class="chart-title">📈 توزيع الأصناف حسب التصنيف</span>
+        </div>
+        <div class="chart-body">
+          <div class="chart-container">
+            <div class="bar-chart" id="categoryBarChart"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-card" style="margin-bottom:2rem;">
+        <div class="chart-header">
+          <span class="chart-title">📊 حالة المخزون (طبيعي vs منخفض)</span>
+        </div>
+        <div class="chart-body">
+          <div class="chart-container">
+            <div class="donut-chart">
+              <div class="donut-wrapper">
+                <svg class="donut-svg" viewBox="0 0 100 100">
+                  <circle class="donut-circle donut-track" cx="50" cy="50" r="40" stroke="#e9ecef"></circle>
+                  <circle class="donut-circle donut-progress" id="donutProgress" cx="50" cy="50" r="40" stroke="var(--primary-color)" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle>
+                </svg>
+                <div class="donut-center">
+                  <span class="donut-center-value" id="donutValue">0%</span>
+                  <span class="donut-center-label">مطابقة</span>
+                </div>
+              </div>
+              <div class="donut-legend" id="donutLegend"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Data Table Section -->
+      <div class="table-section">
+        <div class="table-section-header">
+          <span class="table-section-title">📋 تفاصيل الأصناف</span>
+          <span class="badge badge-secondary" id="report-table-count">0 صنف</span>
+        </div>
+        <div class="report-table-responsive">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>رقم الصنف</th>
+                <th>اسم الصنف</th>
+                <th>التصنيف</th>
+                <th>الوحدة</th>
+                <th>رصيد بداية الشهر</th>
+                <th>الرصيد الحالي</th>
+                <th>سعر الوحدة</th>
+                <th>القيمة الإجمالية</th>
+                <th>حالة المخزون</th>
+              </tr>
+            </thead>
+            <tbody id="reportTableBody">
+              <!-- Rows injected by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="js/app.js"></script>
+  <script>
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      if (m) m.classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    const toggle = document.getElementById('mobile-menu-toggle');
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('sidebar-overlay');
+    toggle.addEventListener('click', () => {
+      sidebar.classList.add('open');
+      overlay.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    });
+    overlay.addEventListener('click', () => {
+      sidebar.classList.remove('open');
+      overlay.classList.remove('open');
+      document.body.style.overflow = '';
+    });
+
+    /* ---------- Report Controller ---------- */
+    class ReportController {
+      constructor(dm, ui) {
+        this.dm = dm;
+        this.ui = ui;
+        this.filterValue = 'all';
+        this.init();
+      }
+
+      init() {
+        this.bindEvents();
+        this.render();
+      }
+
+      bindEvents() {
+        const filterSelect = document.getElementById('report-filter');
+        if (filterSelect) {
+          filterSelect.addEventListener('change', (e) => {
+            this.filterValue = e.target.value;
+            this.renderTable();
+          });
+        }
+      }
+
+      render() {
+        const items = this.dm.getItems();
+        const stats = this.dm.getItemStats();
+        const lowStock = this.dm.getLowStockItems();
+
+        // Update stat cards
+        this.updateStat('stat-report-total-items', stats.total);
+        this.updateStat('stat-report-low-stock', lowStock.length);
+        this.updateStat('stat-report-total-qty', this.ui.formatNumber(stats.totalQuantity));
+        this.updateStat('stat-report-total-value', this.ui.formatCurrency(stats.totalValue));
+
+        // Build filter options
+        const categories = [...new Set(items.map(i => i.category))];
+        const filterSelect = document.getElementById('report-filter');
+        if (filterSelect) {
+          const current = filterSelect.value;
+          filterSelect.innerHTML = '<option value="all">جميع التصنيفات</option>';
+          categories.forEach(cat => {
+            const opt = document.createElement('option');
+            opt.value = cat;
+            opt.textContent = cat;
+            filterSelect.appendChild(opt);
+          });
+          if (current) filterSelect.value = current;
+        }
+
+        // Render charts
+        this.renderCategoryChart(items);
+        this.renderStockDonut(items, lowStock.length);
+
+        // Render table
+        this.renderTable();
+      }
+
+      updateStat(id, value) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = value;
+      }
+
+      renderCategoryChart(items) {
+        const container = document.getElementById('categoryBarChart');
+        if (!container) return;
+
+        const catCounts = {};
+        items.forEach(item => {
+          catCounts[item.category] = (catCounts[item.category] || 0) + 1;
+        });
+
+        const entries = Object.entries(catCounts);
+        const maxCount = Math.max(...entries.map(([, c]) => c), 1);
+
+        container.innerHTML = entries.map(([cat, count]) => {
+          const percent = (count / maxCount) * 100;
+          return `
+            <div class="bar-item">
+              <div class="bar-fill" style="height: ${percent}%;"></div>
+              <div class="bar-value">${count}</div>
+              <div class="bar-label">${this.ui.escapeHtml(cat)}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      renderStockDonut(items, lowStockCount) {
+        const total = items.length;
+        const okCount = total - lowStockCount;
+        const percent = total > 0 ? Math.round((okCount / total) * 100) : 0;
+        const circumference = 2 * Math.PI * 40;
+        const offset = circumference - (percent / 100) * circumference;
+
+        const progress = document.getElementById('donutProgress');
+        if (progress) progress.style.strokeDashoffset = offset;
+
+        const valEl = document.getElementById('donutValue');
+        if (valEl) valEl.textContent = percent + '%';
+
+        const legend = document.getElementById('donutLegend');
+        if (legend) {
+          legend.innerHTML = `
+            <div class="legend-item">
+              <div class="legend-color" style="background:var(--success-color);"></div>
+              <span>طبيعي: ${okCount} صنف</span>
+            </div>
+            <div class="legend-item">
+              <div class="legend-color" style="background:var(--danger-color);"></div>
+              <span>منخفض: ${lowStockCount} صنف</span>
+            </div>
+          `;
+        }
+      }
+
+      renderTable() {
+        let items = this.dm.getItems();
+        if (this.filterValue && this.filterValue !== 'all') {
+          items = items.filter(i => i.category === this.filterValue);
+        }
+
+        const ui = this.ui;
+        const tbody = document.getElementById('reportTableBody');
+        const countEl = document.getElementById('report-table-count');
+
+        if (countEl) countEl.textContent = items.length + ' صنف';
+
+        if (!tbody) return;
+
+        if (items.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="9" class="empty-state" style="padding:2rem;">
+                <div class="icon">📭</div>
+                <h3>لا توجد أصناف مطابقة</h3>
+                <p>حاول تغيير تصنيف التصفية أو إضافة أصناف جديدة من صفحة إدارة الأصناف.</p>
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = items.map(item => {
+          const isLowStock = item.quantity <= item.minStock;
+          const stockClass = item.quantity === 0 ? 'stock-out' : (isLowStock ? 'stock-low' : 'stock-ok');
+          const stockText = item.quantity === 0 ? 'نفذ المخزون' : (isLowStock ? 'مخزون منخفض' : 'طبيعي');
+          const totalValue = item.quantity * item.price;
+
+          return `
+            <tr>
+              <td><strong>${ui.escapeHtml(item.id)}</strong></td>
+              <td>${ui.escapeHtml(item.name)}</td>
+              <td><span class="badge badge-info" style="padding:0.25rem 0.6rem;">${ui.escapeHtml(item.category)}</span></td>
+              <td>${ui.escapeHtml(item.unit)}</td>
+              <td><strong>${ui.formatNumber(item.quantity)}</strong></td>
+              <td><strong>${ui.formatNumber(item.quantity + dm.getMonthlyAddedAmount(item.id))}</strong></td>
+              <td class="price-cell">${ui.formatCurrency(item.price)}</td>
+              <td class="price-cell">${ui.formatCurrency(totalValue)}</td>
+              <td>
+                <span class="stock-badge ${stockClass}">${stockText}</span>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    // Initialize report controller
+    const dm = new DataManager();
+    const ui = new UIManager(dm);
+    const reportCtrl = new ReportController(dm, ui);
+
+    // Export CSV
+    function exportReportCSV() {
+      const items = dm.getItems();
+      let csv = 'رقم الصنف,اسم الصنف,التصنيف,الوحدة,رصيد بداية الشهر,الرصيد الحالي,سعر الوحدة,القيمة الإجمالية,حالة المخزون\n';
+      items.forEach(item => {
+        const isLowStock = item.quantity <= item.minStock ? 'منخفض' : 'طبيعي';
+        const status = item.quantity === 0 ? 'نفذ المخزون' : isLowStock;
+        const monthlyAdded = dm.getMonthlyAddedAmount(item.id);
+        csv += `${item.id},"${item.name}","${item.category}","${item.unit}",${item.quantity},${item.quantity + monthlyAdded},${item.price},${item.quantity * item.price},"${status}"\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `تقرير_المستلزمات_${new Date().toISOString().split('T')[0]}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+
+      ui.showToast('تم تصدير التقرير بنجاح', 'success');
+    }
+  </script>
+</body>
+</html>
