@@ -147,7 +147,7 @@
     }
 
     .col-code { width: 7%; }
-    .col-name { width: 22%; }
+    .col-name { width: 26%; }
     .col-unit { width: 7%; }
     .col-qty { width: 9%; }
     .col-status { width: 9%; }
@@ -156,6 +156,16 @@
     .col-val-main { width: 7%; }
     .col-val-sub { width: 3.5%; }
     .col-notes { width: 11%; }
+
+    .issue-item-select {
+      width: 100%;
+      min-width: 0;
+      padding: 4px;
+      font-size: 13px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
 
     .signatures {
       display: flex;
@@ -505,10 +515,11 @@
             unitCell.textContent = item.unit || "";
           }
 
-          // Fill code cell (index 0)
+          // Fill code cell (index 0) with sequential number like in page 1
           const codeCell = row.children[0];
           if (item && codeCell) {
-            codeCell.textContent = item.id || "";
+            const itemIndex = items.findIndex(it => it.id === item.id);
+            codeCell.textContent = itemIndex !== -1 ? itemIndex + 1 : item.id || "";
           }
         };
       });

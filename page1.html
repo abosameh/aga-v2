@@ -70,6 +70,7 @@
         </div>
         <div class="page-actions">
           <button class="btn btn-primary" id="btn-add-item">➕ إضافة صنف جديد</button>
+          <button class="btn btn-outline" id="btn-import-items">📥 استيراد من CSV</button>
         </div>
       </div>
 
@@ -128,7 +129,7 @@
         <form id="item-form" novalidate>
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label">رقم الصنف (توليد تلقائي)</label>
+              <label class="form-label">رقم الصفحة (توليد تلقائي)</label>
               <input type="text" name="itemId" class="form-control" placeholder="يُولد تلقائياً" readonly>
             </div>
             <div class="form-group">
@@ -196,6 +197,30 @@
 
   <div id="toast-container" class="toast-container"></div>
 
+  <!-- Import Items Modal -->
+  <div class="modal-overlay" id="modal-import-items">
+    <div class="modal" style="max-width: 600px;">
+      <div class="modal-header">
+        <div class="modal-title">📥 استيراد الأصناف من ملف CSV</div>
+        <button class="modal-close" onclick="closeModal('modal-import-items')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">اختر ملف CSV</label>
+          <input type="file" id="csv-file-input" accept=".csv" class="form-control">
+          <div class="form-text">ملف CSV يجب أن يحتوي على عمودي "اسم الصنف" و "الوحدة" (مثل ملف 1.csv)</div>
+        </div>
+        <div class="alert alert-info" style="margin-top:1rem;">
+          <strong>ملاحظة:</strong> سيتم استيراد الأصناف باسمائها ووحداتها فقط. يمكن تعديل الكميات والبيانات لاحقاً من صفحة إدارة الأصناف.
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-import-items')">إلغاء</button>
+          <button type="button" class="btn btn-primary" onclick="importCSVFile()">بدء الاستيراد</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="js/app.js"></script>
   <script>
     function closeModal(id) {
@@ -218,6 +243,46 @@
       overlay.classList.remove('open');
       document.body.style.overflow = '';
     });
+
+    /* ---------- Import CSV ---------- */
+    const btnImport = document.getElementById('btn-import-items');
+    if (btnImport) {
+      btnImport.addEventListener('click', () => {
+        document.getElementById('csv-file-input').value = '';
+        window.itemsController.ui.openModal('modal-import-items');
+      });
+    }
+
+    let selectedCSVText = '';
+    const csvInput = document.getElementById('csv-file-input');
+    if (csvInput) {
+      csvInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          selectedCSVText = ev.target.result;
+        };
+        reader.readAsText(file, 'UTF-8');
+      });
+    }
+
+    window.importCSVFile = function () {
+      if (!selectedCSVText) {
+        alert('يرجى اختيار ملف CSV أولاً');
+        return;
+      }
+      try {
+        const imported = window.itemsController.dm.importItemsFromCSV(selectedCSVText);
+        window.itemsController.render();
+        window.itemsController.ui.showToast(`تم استيراد ${imported.length} صنف بنجاح`, 'success');
+        closeModal('modal-import-items');
+        selectedCSVText = '';
+        if (csvInput) csvInput.value = '';
+      } catch (err) {
+        alert('فشل الاستيراد: ' + err.message);
+      }
+    };
   </script>
 </body>
 </html>

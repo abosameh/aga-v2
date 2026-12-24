@@ -308,6 +308,54 @@ class DataManager {
     return deleted;
   }
 
+  /**
+   * Import items from CSV text (Arabic headers: اسم الصنف, الوحدة)
+   * @param {string} csvText - Raw CSV text
+   * @returns {Array} Imported items
+   */
+  importItemsFromCSV(csvText) {
+    // Strip BOM if present
+    const cleanText = csvText.replace(/^\uFEFF/, '');
+    const lines = cleanText.split(/\r?\n/).filter(l => l.trim());
+    if (lines.length === 0) return [];
+
+    // Detect headers
+    const headerLine = lines[0];
+    const headers = headerLine.split(',').map(h => h.replace(/"/g, '').trim());
+    const nameIdx = headers.indexOf('اسم الصنف');
+    const unitIdx = headers.indexOf('الوحدة');
+
+    if (nameIdx === -1) {
+      throw new Error('عمود "اسم الصنف" غير موجود في ملف CSV');
+    }
+
+    const imported = [];
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(',').map(c => c.replace(/"/g, '').trim());
+      const name = cols[nameIdx];
+      if (!name) continue;
+
+      const unit = unitIdx !== -1 && cols[unitIdx] ? cols[unitIdx] : 'قطعة';
+
+      const item = Storage.create(STORAGE_KEYS.items, {
+        name: name,
+        category: 'عام',
+        unit: unit,
+        quantity: 0,
+        minStock: 0,
+        location: '',
+        expiryDate: '',
+        price: 0,
+        description: 'مستورد من ملف CSV'
+      });
+      this.items.push(item);
+      imported.push(item);
+    }
+
+    Storage.write(STORAGE_KEYS.items, this.items);
+    return imported;
+  }
+
   searchItems(query) {
     const q = query.toLowerCase().trim();
     if (!q) return this.items;
@@ -682,7 +730,7 @@ class ItemsPageController {
 
     // Render table
     const columns = [
-      { label: 'رقم الصنف' },
+      { label: 'رقم الصفحة' },
       { label: 'اسم الصنف' },
       { label: 'الوحدة' },
       { label: 'رصيد بداية الشهر' },
@@ -694,14 +742,14 @@ class ItemsPageController {
     const ui = this.ui;
     const dm = this.dm;
 
-    const tbody = items.map(item => {
+    const tbody = items.map((item, index) => {
       const isLowStock = item.quantity <= item.minStock;
       const rowClass = isLowStock ? 'style="background: var(--danger-light);"' : '';
       const monthlyAdded = dm.getMonthlyAddedAmount(item.id);
       const itemTotal = item.quantity + monthlyAdded;
       return `
         <tr ${rowClass}>
-          <td><strong>${ui.escapeHtml(item.id)}</strong></td>
+          <td><strong>${index + 1}</strong></td>
           <td>${ui.escapeHtml(item.name)}</td>
           <td>${ui.escapeHtml(item.unit)}</td>
           <td><strong>${ui.formatNumber(item.quantity)}</strong></td>
@@ -923,7 +971,7 @@ class MovementsPageController {
       if (!isMatch) return '';
       return `
         <tr>
-          <td><strong>${ui.escapeHtml(m.id)}</strong></td>
+          <td><strong>${ui.escapeHtml(m.reason)}</strong></td>
           <td>${ui.escapeHtml(m.itemName)}</td>
           <td>${ui.formatNumber(m.quantity)}</td>
           <td>${ui.formatDate(m.date)}</td>
