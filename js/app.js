@@ -14,74 +14,14 @@ const STORAGE_KEYS = {
   stocktakes: 'med_inv_stocktakes',
   users: 'med_inv_users',
   settings: 'med_inv_settings',
-  invoices: 'med_inv_invoices'
+  invoices: 'med_inv_invoices',
+  requisitions: 'med_inv_requisitions'
 };
 
 // --------------------------------------------------------------------------
-// Default Sample Data
+// Default Items (empty: start with no items)
 // --------------------------------------------------------------------------
-const DEFAULT_ITEMS = [
-  {
-    id: 'ITEM-001',
-    name: 'قفازات طبية معقمة',
-    category: 'وقاية شخصية',
-    unit: 'علبة',
-    quantity: 150,
-    minStock: 50,
-    location: 'الرف أ - الطابق الأرضي',
-    expiryDate: '2027-06-30',
-    price: 45.00,
-    description: 'قفازات نיטרيلية مقاس متوسط'
-  },
-  {
-    id: 'ITEM-002',
-    name: 'كمامات جراحية',
-    category: 'وقاية شخصية',
-    unit: 'علبة',
-    quantity: 320,
-    minStock: 100,
-    location: 'الرف ب - الطابق الأرضي',
-    expiryDate: '2028-01-15',
-    price: 35.00,
-    description: 'كمامات ثلاثية الطبقات'
-  },
-  {
-    id: 'ITEM-003',
-    name: 'مطهر أيدي كحولي',
-    category: 'تنظيف وتعقيم',
-    unit: 'زجاجة',
-    quantity: 85,
-    minStock: 30,
-    location: 'الرف ج - الطابق الأول',
-    expiryDate: '2026-12-01',
-    price: 22.50,
-    description: 'تركيز 70% كحول'
-  },
-  {
-    id: 'ITEM-004',
-    name: 'حقن طبية معقمة',
-    category: 'مستهلكات طبية',
-    unit: 'Piece',
-    quantity: 500,
-    minStock: 200,
-    location: 'الرف د - الطابق الأول',
-    expiryDate: '2027-09-20',
-    price: 3.50,
-    description: 'حقن مع إبرة معقمة مقاس 23G'
-  },
-  {
-    id: 'ITEM-005',
-    name: 'ضمادات شاش معقمة',
-    category: 'جروح وحروق',
-    unit: 'كرة',
-    quantity: 45,
-    minStock: 25,
-    location: 'الرف هـ - الطابق الثاني',
-    expiryDate: '2026-11-10',
-    price: 18.00,
-    description: 'ضمادات شاش معقمة 10×10 سم'
-  }
-];
+const DEFAULT_ITEMS = [];
 
 // --------------------------------------------------------------------------
 // Storage Layer (Abstracted for Firebase migration)
@@ -237,22 +177,10 @@ class DataManager {
     const prevMonth = prevMonthDate.getMonth() + 1;
 
     this.items.forEach(item => {
-      const prevMovements = this.movements.filter(m => {
-        if (m.itemId !== item.id) return false;
-        const d = new Date(m.date);
-        return d.getFullYear() === prevYear && d.getMonth() + 1 === prevMonth;
-      });
+      const prevTotalOut = this.getSavedRequisitionDispensedAmount(item.id, prevYear, prevMonth);
 
-      const prevTotalIn = prevMovements
-        .filter(m => m.type === 'in')
-        .reduce((sum, m) => sum + (parseInt(m.quantity, 10) || 0), 0);
-
-      const prevTotalOut = prevMovements
-        .filter(m => m.type === 'out')
-        .reduce((sum, m) => sum + (parseInt(m.quantity, 10) || 0), 0);
-
-      // Previous month closing balance becomes this month opening balance
-      const prevClosingBalance = (parseInt(item.quantity, 10) || 0) + prevTotalIn - prevTotalOut;
+      // Invoice additions are counted all-time in the added column, so only outs roll into the opening balance
+      const prevClosingBalance = (parseInt(item.quantity, 10) || 0) - prevTotalOut;
 
       item.quantity = prevClosingBalance;
       item.updatedAt = new Date().toISOString();
@@ -779,6 +707,69 @@ class DataManager {
       }, 0);
   }
 
+  // Sum of field 7 (الكمية المنصرفة) for an item across saved page‑2 supplier invoices.
+  // No year/month = all saved invoices; with year+month = that month only (monthly reports).
+  getSavedInvoiceAddedAmount(itemId, year, month) {
+    let total = 0;
+    this.getInvoices().forEach(inv => {
+      if (year !== undefined && month !== undefined) {
+        const d = this._invoiceDate(inv);
+        if (!d || d.getFullYear() !== year || d.getMonth() + 1 !== month) return;
+      }
+      (inv.items || []).forEach(it => {
+        if (it.itemId === itemId) total += parseInt(it.quantity, 10) || 0;
+      });
+    });
+    return total;
+  }
+
+  // Sum of المنصرف (dispensed) for an item across saved page‑3 requisitions in the given month (default: current month)
+  getSavedRequisitionDispensedAmount(itemId, year, month) {
+    const now = new Date();
+    const y = year === undefined ? now.getFullYear() : year;
+    const m = month === undefined ? now.getMonth() + 1 : month;
+    const item = this.getItemById(itemId);
+    let total = 0;
+    let requisitions = [];
+    try { requisitions = Storage.read(STORAGE_KEYS.requisitions, []); } catch (e) { requisitions = []; }
+    requisitions.forEach(req => {
+      const ym = this._requisitionYearMonth(req);
+      if (!ym || ym.y !== y || ym.mo !== m) return;
+      (req.rows || []).forEach(row => {
+        if (row.itemId === itemId || (item && row.name === item.name)) {
+          total += parseInt(row.dispensed, 10) || 0;
+        }
+      });
+    });
+    return total;
+  }
+
+  _requisitionYearMonth(req) {
+    if (req.date && req.date.year && req.date.month) {
+      return { y: parseInt(req.date.year, 10), mo: parseInt(req.date.month, 10) };
+    }
+    const m = String(req.dateDisplay || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (m) return { y: +m[3], mo: +m[2] };
+    const d = new Date(req.createdAt || '');
+    return isNaN(d) ? null : { y: d.getFullYear(), mo: d.getMonth() + 1 };
+  }
+
+  _invoiceDate(inv) {
+    const raw = String(inv.date || inv.requestDate || inv.createdAt || '')
+      .replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c))
+      .replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c))
+      .trim();
+    if (!raw) return null;
+    let m = raw.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+    m = raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+    if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+    const d = new Date(raw);
+    if (!isNaN(d)) return d;
+    const c = new Date(inv.createdAt || '');
+    return isNaN(c) ? null : c;
+  }
+
   /**
    * Get total quantity removed (movement type 'out') for an item during the current month
    * @param {string} itemId
@@ -853,13 +844,9 @@ class DataManager {
     // Opening balance = item.quantity (stored as the opening balance for this month)
     const openingBalance = parseInt(item.quantity, 10) || 0;
 
-    const totalIn = movements
-      .filter(m => m.type === 'in')
-      .reduce((sum, m) => sum + (parseInt(m.quantity, 10) || 0), 0);
+    const totalIn = this.getSavedInvoiceAddedAmount(itemId, year, month);
 
-    const totalOut = movements
-      .filter(m => m.type === 'out')
-      .reduce((sum, m) => sum + (parseInt(m.quantity, 10) || 0), 0);
+    const totalOut = this.getSavedRequisitionDispensedAmount(itemId, year, month);
 
     const closingBalance = openingBalance + totalIn - totalOut;
 
@@ -941,6 +928,16 @@ class DataManager {
     Storage.write(STORAGE_KEYS.invoices, invoices);
     AuditLog.log('create', 'invoice', invoice.id, `حفظ إذن صرف/إذن مشتريات: ${invoice.invoiceNo || invoice.id}`);
     return invoice;
+  }
+
+  updateInvoice(id, invoiceData) {
+    const invoices = this.getInvoices();
+    const index = invoices.findIndex(i => i.id === id);
+    if (index === -1) return null;
+    invoices[index] = { ...invoices[index], ...invoiceData, id, updatedAt: new Date().toISOString() };
+    Storage.write(STORAGE_KEYS.invoices, invoices);
+    AuditLog.log('update', 'invoice', id, `تعديل إذن صرف: ${invoiceData.invoiceNo || id}`);
+    return invoices[index];
   }
 
   deleteInvoice(id) {
@@ -1071,6 +1068,8 @@ class UIManager {
   /* ----- Action Buttons ----- */
 
   renderActionButtons(editHandler, deleteHandler, id) {
+    const linkedItem = this.dm && typeof this.dm.getItemById === 'function' ? this.dm.getItemById(id) : null;
+    const linkId = encodeURIComponent(linkedItem ? linkedItem.name : id).replace(/'/g, '%27');
     return `
       <div class="action-group">
         <button class="btn btn-icon-only btn-edit" onclick="${editHandler}('${id}')" title="تعديل" aria-label="تعديل">
@@ -1079,7 +1078,7 @@ class UIManager {
         <button class="btn btn-icon-only btn-delete" onclick="${deleteHandler}('${id}')" title="حذف" aria-label="حذف">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
         </button>
-        <button class="btn btn-icon-only btn-action" type="button" onclick="event.preventDefault(); window.location.href='item-details.html?id=${id}'" title="عرض" aria-label="عرض">
+        <button class="btn btn-icon-only btn-action" type="button" onclick="event.preventDefault(); window.location.href='item-details.html?id=${linkId}'" title="عرض" aria-label="عرض">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z"></path><path d="M1 4.633a5 5 0 0 1 10.286 0L10.286 15a5 5 0 0 1-10.286 0Z"></path></svg>
         </button>
       </div>
@@ -1236,8 +1235,12 @@ class ItemsPageController {
     const tbody = items.map((item, index) => {
       const isLowStock = item.quantity <= item.minStock;
       const rowClass = isLowStock ? 'class="low-stock"' : '';
-      const monthlyAdded = dm.getMonthlyAddedAmount(item.id);
-      const monthlyOut = dm.getMonthlyOutAmount(item.id);
+      const monthlyAdded = typeof dm.getSavedInvoiceAddedAmount === 'function'
+        ? dm.getSavedInvoiceAddedAmount(item.id)
+        : dm.getMonthlyAddedAmount(item.id);
+      const monthlyOut = typeof dm.getSavedRequisitionDispensedAmount === 'function'
+        ? dm.getSavedRequisitionDispensedAmount(item.id)
+        : dm.getMonthlyOutAmount(item.id);
       const itemTotal = item.quantity + monthlyAdded - monthlyOut;
       return `
         <tr ${rowClass}>
@@ -2133,6 +2136,8 @@ DataManager.prototype.exportAllData = function () {
     items: this.items,
     movements: this.movements,
     stocktakes: this.stocktakes,
+    invoices: this.getInvoices(),
+    requisitions: Storage.read(STORAGE_KEYS.requisitions, []),
     settings: this.settings,
     auditLog: JSON.parse(localStorage.getItem(AuditLog.KEY) || '[]')
   };
@@ -2146,6 +2151,8 @@ DataManager.prototype.importAllData = function (data, options = { replace: false
     this.items = data.items || [];
     this.movements = data.movements || [];
     this.stocktakes = data.stocktakes || [];
+    this.invoices = data.invoices || [];
+    this.requisitions = data.requisitions || [];
     this.settings = data.settings || this.settings;
     if (data.auditLog) {
       try { localStorage.setItem(AuditLog.KEY, JSON.stringify(data.auditLog)); } catch (e) {}
@@ -2153,6 +2160,8 @@ DataManager.prototype.importAllData = function (data, options = { replace: false
     Storage.write(STORAGE_KEYS.items, this.items);
     Storage.write(STORAGE_KEYS.movements, this.movements);
     Storage.write(STORAGE_KEYS.stocktakes, this.stocktakes);
+    Storage.write(STORAGE_KEYS.invoices, this.invoices);
+    Storage.write(STORAGE_KEYS.requisitions, this.requisitions);
     Storage.write(STORAGE_KEYS.settings, this.settings);
   } else {
     // Merge mode
@@ -2164,9 +2173,13 @@ DataManager.prototype.importAllData = function (data, options = { replace: false
     this.items = byId(this.items, data.items || []);
     this.movements = byId(this.movements, data.movements || []);
     this.stocktakes = byId(this.stocktakes, data.stocktakes || []);
+    const mergedInvoices = byId(this.getInvoices(), data.invoices || []);
+    const mergedRequisitions = byId(Storage.read(STORAGE_KEYS.requisitions, []), data.requisitions || []);
     Storage.write(STORAGE_KEYS.items, this.items);
     Storage.write(STORAGE_KEYS.movements, this.movements);
     Storage.write(STORAGE_KEYS.stocktakes, this.stocktakes);
+    Storage.write(STORAGE_KEYS.invoices, mergedInvoices);
+    Storage.write(STORAGE_KEYS.requisitions, mergedRequisitions);
   }
   AuditLog.log('import', 'settings', 'all', options.replace ? 'استبدال كامل للبيانات' : 'دمج البيانات المستوردة');
   return true;

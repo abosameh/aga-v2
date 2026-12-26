@@ -88,11 +88,12 @@
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
       <div>
         <h2 style="color:var(--primary-color); margin:0 0 0.5rem; font-size:1.5rem;">💾 إدارة البيانات والنسخ الاحتياطي</h2>
-        <p style="color:var(--text-secondary); margin:0;">تصدير نسخة احتياطية كاملة من جميع بيانات المخزون (الأصناف، الحركات، الجرد، الإعدادات، وسجل التدقيق) أو استعادة نسخة سابقة.</p>
+        <p style="color:var(--text-secondary); margin:0;">تصدير نسخة احتياطية كاملة من جميع بيانات المخزون (الأصناف، الحركات، الجرد، الإعدادات، وسجل التدقيق) أو استعادة نسخة سابقة، أو مسح جميع البيانات المحفوظة والبدء من الصفر.</p>
       </div>
       <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
         <button class="btn btn-primary" id="btn-export-backup">📤 تصدير نسخة احتياطية</button>
         <button class="btn btn-outline" id="btn-import-backup-file">📥 استعادة نسخة احتياطية</button>
+        <button class="btn" id="btn-clear-all-data" style="background:#b91c1c; color:#fff; border:none;">🗑 مسح جميع البيانات المحفوظة</button>
         <input type="file" id="backup-file-input" accept=".json" style="display:none;">
       </div>
     </div>
@@ -337,7 +338,7 @@
     }
   </script>
 
-  <script src="js/app.js"></script>
+  <script src="js/app.js?v=3"></script>
   <script>
     /* ---------- Dashboard Backup / Restore (index.html) ---------- */
     (function () {
@@ -351,6 +352,8 @@
           items: JSON.parse(localStorage.getItem('med_inv_items') || '[]'),
           movements: JSON.parse(localStorage.getItem('med_inv_movements') || '[]'),
           stocktakes: JSON.parse(localStorage.getItem('med_inv_stocktakes') || '[]'),
+          invoices: JSON.parse(localStorage.getItem('med_inv_invoices') || '[]'),
+          requisitions: JSON.parse(localStorage.getItem('med_inv_requisitions') || '[]'),
           settings: JSON.parse(localStorage.getItem('med_inv_settings') || '{}'),
           auditLog: JSON.parse(localStorage.getItem('med_inv_audit_log') || '[]')
         };
@@ -384,6 +387,8 @@
               localStorage.setItem('med_inv_items', JSON.stringify(data.items || []));
               localStorage.setItem('med_inv_movements', JSON.stringify(data.movements || []));
               localStorage.setItem('med_inv_stocktakes', JSON.stringify(data.stocktakes || []));
+              if (data.invoices) localStorage.setItem('med_inv_invoices', JSON.stringify(data.invoices));
+              if (data.requisitions) localStorage.setItem('med_inv_requisitions', JSON.stringify(data.requisitions));
               localStorage.setItem('med_inv_settings', JSON.stringify(data.settings || {}));
               if (data.auditLog) localStorage.setItem('med_inv_audit_log', JSON.stringify(data.auditLog));
               alert('تم استعادة النسخة الاحتياطية بنجاح. يرجى إعادة تحميل الصفحة.');
@@ -398,6 +403,16 @@
       if (btnImport) {
         btnImport.addEventListener('click', () => {
           if (fileInput) fileInput.click();
+        });
+      }
+
+      const btnClearAll = document.getElementById('btn-clear-all-data');
+      if (btnClearAll) {
+        btnClearAll.addEventListener('click', () => {
+          if (!confirm('سيتم حذف جميع البيانات المحفوظة (الأصناف، أذونات صفحة 2، طلبات صفحة 3، الحركات، الجرد، الإعدادات، وسجل التدقيق). هل أنت متأكد؟')) return;
+          if (!confirm('تأكيد أخير: لا يمكن التراجع عن المسح. تابع؟')) return;
+          localStorage.clear();
+          location.reload();
         });
       }
     })();

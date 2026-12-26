@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>حركات الإدخال - إذن صرف - نظام مخزن المستلزمات الطبية</title>
+  <title>طلب وإذن صرف - إذن صرف - نظام مخزن المستلزمات الطبية</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&family=Traditional+Arabic&display=swap" rel="stylesheet">
@@ -110,6 +110,7 @@
 
     .issue-table thead th {
       background: #f5f5f5;
+      color: #000;
       font-weight: bold;
       height: 46px;
       border-top: 2px solid #000;
@@ -180,12 +181,57 @@
       height: 1px;
     }
 
+    .issue-date-select {
+      padding: 6px 8px;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: "Cairo", Arial, sans-serif;
+      color: #1e293b;
+      background: linear-gradient(180deg, #ffffff, #eef2f7);
+      border: 1.5px solid #334155;
+      border-radius: 6px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .issue-date-select:focus {
+      border-color: #0369a1;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.25);
+    }
+
+    #issue-date-day { width: 66px; }
+    #issue-date-month { width: 116px; }
+    #issue-date-year { width: 88px; }
+
+    .invoice-image-panel .card-title {
+      color: var(--primary-dark);
+    }
+
+    .invoice-image-box {
+      border: 2px dashed #cbd5e1;
+      border-radius: 8px;
+      min-height: 160px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f8fafc;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .invoice-image-box img {
+      max-width: 100%;
+      max-height: 480px;
+      object-fit: contain;
+    }
+
     @media print {
       body {
         background: #fff;
         padding: 0;
       }
-      .navbar, .sidebar, #sidebar-overlay, .toast-container, .modal, .page-header, .stats-grid, .btn {
+      .navbar, .sidebar, #sidebar-overlay, .toast-container, .modal, .page-header, .stats-grid, .btn, .invoice-image-panel {
         display: none !important;
       }
       .print-toolbar {
@@ -216,13 +262,12 @@
       <div class="navbar-brand-icon">🏥</div>
       <div>
         <div style="font-weight:700; color:var(--primary-color);">مستشفى أجا النموذجي</div>
-        <div style="font-size:0.75rem; color:var(--text-secondary);">حركات الإدخال</div>
+        <div style="font-size:0.75rem; color:var(--text-secondary);">طلب وإذن صرف</div>
       </div>
     </div>
     <ul class="navbar-nav">
       <li><a href="index.html">الرئيسية</a></li>
       <li><a href="page1.html">الأصناف</a></li>
-      <li><a href="page2.html" class="active">حركات الإدخال</a></li>
       <li><a href="page3.html">حركات الإخراج</a></li>
       <li><a href="page4.html">التقارير</a></li>
       <li><a href="page5.html">الجرد</a></li>
@@ -243,8 +288,7 @@
     <ul class="sidebar-menu">
       <li class="sidebar-item" onclick="location.href='index.html'"><span class="icon">🏠</span> الرئيسية</li>
       <li class="sidebar-item" onclick="location.href='page1.html'"><span class="icon">📦</span> إدارة الأصناف</li>
-      <li class="sidebar-item active" onclick="location.href='page2.html'"><span class="icon">📥</span> حركات الإدخال</li>
-      <li class="sidebar-item" onclick="location.href='page3.html'"><span class="icon">📤</span> حركات الإخراج</li>
+      <li class="sidebar-item active" onclick="location.href='page3.html'"><span class="icon">📤</span> حركات الإخراج</li>
       <li class="sidebar-item" onclick="location.href='page4.html'"><span class="icon">📊</span> تقرير المستلزمات</li>
       <li class="sidebar-item" onclick="location.href='page5.html'"><span class="icon">🧮</span> الجرد</li>
     </ul>
@@ -262,45 +306,30 @@
       <!-- Page Header -->
       <div class="page-header">
         <div>
-          <h1><span class="icon" id="page-icon">📥</span> <span id="page-title">حركات الإدخال</span></h1>
+          <h1><span class="icon" id="page-icon">📄</span> <span id="page-title">طلب وإذن صرف</span></h1>
           <p style="color:var(--text-secondary); font-size:0.9rem; margin-top:0.25rem;">إصدار إذن صرف للصنف (نموذج 2 مخازن حكومية) مع إمكانية الطباعة</p>
-        </div>
-        <div class="page-actions">
-          <button class="btn btn-primary" id="btn-add-movement">➕ إضافة حركة إدخال</button>
-        </div>
-      </div>
-
-      <!-- Saved Movements Table (Prominent at top) -->
-      <div class="card" style="margin-bottom:2rem;">
-        <div class="card-header">
-          <span class="card-title">سجل حركات الإدخال المسجلة</span>
-          <div class="search-box" style="max-width:300px;">
-            <input type="text" id="movement-search" placeholder="البحث باسم الصنف أو رقم الاذن...">
-            <span class="search-icon">🔍</span>
-          </div>
-        </div>
-        <div class="card-body" style="padding:0;">
-          <div class="table-container">
-            <div id="movements-table-body"></div>
-          </div>
         </div>
       </div>
 
       <!-- Issue Voucher Form (from 1.html) -->
       <div class="print-toolbar">
+        <select id="saved-invoice-select" onchange="loadSavedInvoice(this.value)" style="padding:8px; font-size:14px; font-family:'Cairo',Arial,sans-serif; border-radius:4px; max-width:300px;">
+          <option value="">— إذن محفوظ (اختر للتحميل) —</option>
+        </select>
         <button onclick="addIssueRow()">إضافة صف</button>
-        <button onclick="saveIssueForm()">حفظ الأصناف (حركات)</button>
-        <button onclick="saveInvoice()">💾 حفظ الإذن</button>
-        <button onclick="addItemsToList()">➕ إضافة الأصناف لقائمة الأصناف</button>
-        <button onclick="window.print()">طباعة إذن الصرف</button>
+        <button onclick="saveInvoiceForm()">💾 حفظ</button>
+        <button onclick="updateInvoiceForm()">✏️ تحديث</button>
+        <button onclick="newInvoiceForm()">📄 جديد</button>
+        <button onclick="window.print()">🖨 طباعة إذن الصرف</button>
+        <button onclick="printOriginalPic()">🖨 طباعة الصورة الأصلية</button>
       </div>
 
       <div class="print-sheet">
         <div class="header-top">
           <div class="header-right">
             <div>مصلحة: <span class="line-input" contenteditable="true">وزارة الصحة والسكان</span></div>
-            <div>مخزن: <select id="store-select" class="form-control" style="display:inline-block; min-width:180px; padding:4px 8px; font-size:14px; border:1px solid #ccc; border-radius:4px; background:#fff; color:#1f2937;">
-              <option value="">اختر المخزن</option>
+            <div>المورد: <select id="store-select" class="form-control" style="display:inline-block; min-width:180px; padding:4px 8px; font-size:14px; border:1px solid #ccc; border-radius:4px; background:#fff; color:#1f2937;">
+              <option value="">اختر المورد</option>
               <option value="مخزن المنصورة">مخزن المنصورة</option>
               <option value="مخزن الإدارة">مخزن الإدارة</option>
               <option value="مقاصة">مقاصة</option>
@@ -312,21 +341,22 @@
               <option value="مخزن المبادرات">مخزن المبادرات</option>
             </select></div>
             <div>تاريخ الطلب: <input type="text" id="issue-date-input" placeholder="YYYY-MM-DD" style="width:120px; padding:4px; font-size:13px; font-family:'Cairo',Arial,sans-serif;"></div>
-            <div>اسم الطالب: <span class="line-input" contenteditable="true"></span></div>
+            <div>اسم الطالب: <span class="line-input" id="requester-name-input" contenteditable="true"></span></div>
           </div>
 
           <div class="header-center">
             <h1>طلب وإذن صرف</h1>
             <div style="margin-top:8px; text-align:center;">
               <div style="font-size:13px; color:#333; margin-bottom:4px;">رقم الشطب</div>
-              <span class="line-input" contenteditable="true" style="width:40px; height:40px; line-height:40px; border-radius:50%; border:1px solid #000; text-align:center; display:inline-block; font-weight:bold; font-size:14px;"></span>
+              <span class="line-input" id="shatb-no-input" contenteditable="true" style="width:40px; height:40px; line-height:40px; border-radius:50%; border:1px solid #000; text-align:center; display:inline-block; font-weight:bold; font-size:14px;"></span>
             </div>
           </div>
 
           <div class="header-left">
             <div class="form-title-badge">(نموذج 2 مخازن حكومية)</div>
-            <div>رقم الإذن: <span class="line-input short" contenteditable="true"></span> &nbsp; التاريخ: <input type="text" id="issue-date-input2" placeholder="YYYY-MM-DD" style="width:120px; padding:4px; font-size:13px; font-family:'Cairo',Arial,sans-serif;"></div>
-            <div>(*) سند الصرف: <span class="line-input" contenteditable="true"></span></div>
+            <div>رقم الإذن: <span class="line-input short" id="permiso-no-input" contenteditable="true"></span></div>
+            <div>التاريخ: <input type="hidden" id="issue-date-input2"><select id="issue-date-day" class="issue-date-select" title="اليوم"></select><select id="issue-date-month" class="issue-date-select" title="الشهر"></select><select id="issue-date-year" class="issue-date-select" title="السنة"></select></div>
+            <div>(*) سند الصرف: <span class="line-input" id="snd-no-input" contenteditable="true"></span></div>
           </div>
         </div>
 
@@ -372,63 +402,30 @@
           </div>
         </div>
       </div>
+
+      <div class="card invoice-image-panel" style="margin-top:1.5rem;">
+        <div class="card-header">
+          <span class="card-title">صورة الأصل (فاتورة المورد)</span>
+        </div>
+        <div class="card-body">
+          <div class="invoice-image-box">
+            <img id="invoice-image-preview" alt="صورة الأصل" style="display:none;">
+            <p id="invoice-image-placeholder" style="color:var(--text-secondary); margin:0;">لم يتم رفع صورة أصل بعد</p>
+          </div>
+          <div style="margin-top:1rem; display:flex; gap:0.75rem; flex-wrap:wrap;">
+            <label class="btn btn-primary" for="invoice-image-input">📷 رفع صورة الأصل</label>
+            <input type="file" id="invoice-image-input" accept="image/*" style="display:none;">
+            <button type="button" class="btn btn-outline" id="btn-remove-pic" onclick="removeInvoicePic()" style="display:none;">إزالة الصورة</button>
+            <button type="button" class="btn btn-outline" onclick="printOriginalPic()">🖨 طباعة الصورة الأصلية</button>
+          </div>
+        </div>
+      </div>
     </div>
   </main>
 
-  <!-- Add/Edit Movement Modal -->
-  <div class="modal-overlay" id="modal-movement">
-    <div class="modal">
-      <div class="modal-header">
-        <div class="modal-title">✏️ <span id="modal-movement-title">إضافة حركة إدخال جديدة</span></div>
-        <button class="modal-close" onclick="closeModal('modal-movement')">✕</button>
-      </div>
-      <div class="modal-body">
-        <form id="movement-form" novalidate>
-          <input type="hidden" name="movement-type" id="movement-type" value="in">
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label">رقم الحركة (توليد تلقائي)</label>
-              <input type="text" name="movementId" class="form-control" placeholder="يُولد تلقائياً" readonly>
-            </div>
-            <div class="form-group">
-              <label class="form-label">اختر الصنف</label>
-              <select name="movementItem" id="movement-item" class="form-control" required>
-                <option value="">اختر صنفًا من القائمة</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label">الكمية المدخلة</label>
-              <input type="number" name="movementQuantity" id="movement-quantity" class="form-control" min="1" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label">الكمية المتوفرة بالنظام</label>
-              <input type="number" name="movementSystemQty" id="movement-system-qty" class="form-control" readonly>
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label">تاريخ الحركة</label>
-              <input type="date" name="movementDate" id="movement-date" class="form-control" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label">رقم الاذن</label>
-              <input type="text" name="movementReason" id="movement-reason" class="form-control" placeholder="رقم إذن الإدخال" required>
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" id="btn-reset-movement">إعادة تعيين</button>
-            <button type="button" class="btn btn-primary" id="btn-save-movement">حفظ</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="js/app.js"></script>
+  <script src="js/app.js?v=3"></script>
   <script>
     function closeModal(id) {
       const m = document.getElementById(id);
@@ -453,11 +450,69 @@
     /* ---------- Issue Voucher Form (from 1.html) ---------- */
     const tbody = document.getElementById("issueTableBody");
 
+    // Left date: day/month/year dropdowns synced to the hidden issue-date-input2 (YYYY-MM-DD)
+    function populateIssueDateSelects() {
+      const daySel = document.getElementById('issue-date-day');
+      const monthSel = document.getElementById('issue-date-month');
+      const yearSel = document.getElementById('issue-date-year');
+      if (!daySel || !monthSel || !yearSel) return;
+      for (let d = 1; d <= 31; d++) daySel.add(new Option(d, d));
+      ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
+        .forEach((name, i) => monthSel.add(new Option(name, i + 1)));
+      for (let y = 2000; y <= 2100; y++) yearSel.add(new Option(y, y));
+      [daySel, monthSel, yearSel].forEach(sel => sel.addEventListener('change', syncIssueDateFromSelects));
+    }
+
+    function parseIssueDateValue(raw) {
+      const s = toWesternDigits(String(raw || '')).trim();
+      let m = s.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+      if (m) return { y: +m[1], mo: +m[2], d: +m[3] };
+      m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+      if (m) return { y: +m[3], mo: +m[2], d: +m[1] };
+      const dt = new Date(s);
+      return isNaN(dt) ? null : { y: dt.getFullYear(), mo: dt.getMonth() + 1, d: dt.getDate() };
+    }
+
+    function setIssueDate(raw) {
+      const hidden = document.getElementById('issue-date-input2');
+      if (!hidden) return;
+      const p = parseIssueDateValue(raw);
+      if (!p) { hidden.value = raw ? String(raw) : ''; return; }
+      const daySel = document.getElementById('issue-date-day');
+      const monthSel = document.getElementById('issue-date-month');
+      const yearSel = document.getElementById('issue-date-year');
+      if (yearSel && !Array.from(yearSel.options).some(o => o.value === String(p.y))) {
+        const opt = new Option(p.y, p.y);
+        const before = Array.from(yearSel.options).find(o => +o.value > p.y);
+        yearSel.insertBefore(opt, before || null);
+      }
+      const maxDay = new Date(p.y, p.mo, 0).getDate();
+      const day = Math.min(p.d, maxDay);
+      if (daySel) daySel.value = String(day);
+      if (monthSel) monthSel.value = String(p.mo);
+      if (yearSel) yearSel.value = String(p.y);
+      hidden.value = `${p.y}-${String(p.mo).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+
+    function syncIssueDateFromSelects() {
+      const daySel = document.getElementById('issue-date-day');
+      const monthSel = document.getElementById('issue-date-month');
+      const yearSel = document.getElementById('issue-date-year');
+      if (!daySel || !monthSel || !yearSel) return;
+      const y = +yearSel.value || new Date().getFullYear();
+      const mo = +monthSel.value || 1;
+      let d = +daySel.value || 1;
+      const maxDay = new Date(y, mo, 0).getDate();
+      if (d > maxDay) { d = maxDay; daySel.value = String(d); }
+      document.getElementById('issue-date-input2').value = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      savePage2StateToLocalStorage();
+    }
+
     // Set today's date as default
-    ['issue-date-input', 'issue-date-input2'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.value = new Date().toISOString().split('T')[0];
-    });
+    populateIssueDateSelects();
+    setIssueDate(new Date().toISOString().split('T')[0]);
+    const rightDateInit = document.getElementById('issue-date-input');
+    if (rightDateInit) rightDateInit.value = new Date().toISOString().split('T')[0];
 
     // Save date and store to localStorage for cross-page access (page 4 detail view)
     function savePage2StateToLocalStorage() {
@@ -528,7 +583,16 @@
         }
         tr.appendChild(td);
       });
+      tr.children[8].contentEditable = "false";
+      tr.children[5].addEventListener("input", () => recalcRowTotal(tr));
+      tr.children[7].addEventListener("input", () => recalcRowTotal(tr));
       return tr;
+    }
+
+    function recalcRowTotal(row) {
+      const qty = parseFloat(row.children[5].textContent) || 0;
+      const price = parseFloat(row.children[7].textContent) || 0;
+      row.children[8].textContent = (qty * price).toFixed(2);
     }
 
     function populateIssueDropdowns() {
@@ -569,231 +633,269 @@
       addIssueRow();
     }
 
-    /* ---------- Save Issue Voucher as Movements ---------- */
-    function saveIssueForm() {
-      const rows = tbody.querySelectorAll("tr");
-      let saved = 0;
-      let skipped = 0;
+    /* ---------- Supplier invoice: fields 1-10 ---------- */
+    let loadedInvoiceId = null;
+    let invoiceImageData = '';
 
-      // Get header values
-      const permisoInput = document.querySelector('.header-left .line-input.short');
-      const dateInput = document.getElementById('issue-date-input');
-      const permisoNo = permisoInput ? permisoInput.textContent.trim() : '';
-
-      // Determine issue date: use form date if valid, otherwise today
-      let issueDate = new Date().toISOString().split('T')[0];
-      if (dateInput && dateInput.value) {
-        issueDate = dateInput.value;
-      }
-
-      rows.forEach(row => {
-        const select = row.querySelector('.issue-item-select');
-        const qtyCell = row.querySelector('.col-qty:last-child'); // الكمية المنصرفة (آخر عمود كمية)
-
-        if (!select || !select.value) {
-          skipped++;
-          return;
-        }
-
-        const quantity = parseInt(qtyCell ? qtyCell.textContent.trim() : '0', 10) || 0;
-        if (quantity <= 0) {
-          skipped++;
-          return;
-        }
-
-        // Save as movement type 'in' (إضافة إلى المخزون - الكميات المضافة)
-        try {
-          const movements = JSON.parse(localStorage.getItem('med_inv_movements') || '[]');
-          const storeSelectEl = document.getElementById('store-select');
-          const storeVal = storeSelectEl ? storeSelectEl.value : '';
-          const storeNameVal = storeSelectEl ? (storeSelectEl.options[storeSelectEl.selectedIndex] ? storeSelectEl.options[storeSelectEl.selectedIndex].text : '') : '';
-          const movement = {
-            id: 'MOV-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substring(2, 5).toUpperCase(),
-            type: 'in',
-            itemId: select.value,
-            itemName: select.options[select.selectedIndex] ? select.options[select.selectedIndex].text : '',
-            quantity: quantity,
-            date: issueDate,
-            reason: permisoNo || 'إذن صرف',
-            user: 'المسؤول النظام',
-            store: storeVal,
-            storeName: storeNameVal
-          };
-          movements.push(movement);
-          localStorage.setItem('med_inv_movements', JSON.stringify(movements));
-          saved++;
-        } catch (e) {
-          console.error(e);
-        }
-      });
-
-      if (saved > 0) {
-        // Update in-memory DataManager if controller exists, then re-render
-        if (window.movementsController) {
-          window.movementsController.dm.movements = JSON.parse(localStorage.getItem('med_inv_movements') || '[]');
-          window.movementsController.render();
-        }
-        alert('تم حفظ ' + saved + ' صنف كحركات إضافة بنجاح. ستظهر هذه الكميات في صفحة الأصناف تحت "الكميات المضافة".');
-      } else {
-        alert('لا توجد أصناف صالحة للحفظ. يرجى اختيار صنف وإدخال الكمية في عمود "الكمية المنصرفة".');
-      }
+    function readInvoices() {
+      try { return JSON.parse(localStorage.getItem('med_inv_invoices') || '[]'); }
+      catch (e) { return []; }
     }
 
-    /* ---------- Save Invoice (إذن نفسه) ---------- */
-    function saveInvoice() {
-      const tbody = document.getElementById("issueTableBody");
-      const rows = tbody.querySelectorAll("tr");
+    function writeInvoices(list) {
+      localStorage.setItem('med_inv_invoices', JSON.stringify(list));
+    }
 
-      // Header values
-      const storeSelect = document.getElementById("store-select");
-      const storeName = storeSelect ? storeSelect.options[storeSelect.selectedIndex] : null;
-      const storeValue = storeSelect ? storeSelect.value : '';
+    function escText(s) {
+      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
 
-      const permisoInput = document.querySelector('.header-left .line-input.short');
-      const dateInput = document.querySelector('.header-right input[type="text"]');
-      const studentInput = document.querySelector('.header-right .line-input:not(.short)');
-      const sndInput = document.querySelector('.header-left .line-input:not(.short)');
-      const shatbInput = document.querySelector('.header-center .line-input');
+    function toWesternDigits(s) {
+      return String(s == null ? '' : s)
+        .replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c))
+        .replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
+    }
 
-      const permisoNo = permisoInput ? permisoInput.textContent.trim() : '';
-      const reqDate = dateInput ? dateInput.value.trim() : '';
-      const studentName = studentInput ? studentInput.textContent.trim() : '';
-      const sndNo = sndInput ? sndInput.textContent.trim() : '';
-      const shatbNo = shatbInput ? shatbInput.textContent.trim() : '';
+    function fieldText(id) {
+      const el = document.getElementById(id);
+      return el ? el.textContent.trim() : '';
+    }
 
-      // Collect line items
+    function refreshSavedInvoiceSelect() {
+      const sel = document.getElementById('saved-invoice-select');
+      if (!sel) return;
+      let html = '<option value="">— إذن محفوظ (اختر للتحميل) —</option>';
+      readInvoices().forEach(inv => {
+        const label = [inv.invoiceNo, inv.supplier || inv.storeName || inv.store, inv.date || inv.requestDate].filter(Boolean).join(' - ');
+        html += `<option value="${escText(inv.id)}">${escText(label)}</option>`;
+      });
+      sel.innerHTML = html;
+      if (loadedInvoiceId) sel.value = loadedInvoiceId;
+    }
+
+    function buildInvoiceFromForm() {
+      const permisoNo = fieldText('permiso-no-input');
+      if (!permisoNo) { alert('يرجى إدخال رقم الإذن بجانب "رقم الإذن:"'); return null; }
+      const supplierSelect = document.getElementById('store-select');
+      const supplierOpt = supplierSelect && supplierSelect.selectedIndex >= 0 ? supplierSelect.options[supplierSelect.selectedIndex] : null;
       const items = [];
-      let validCount = 0;
-      rows.forEach(row => {
+      tbody.querySelectorAll('tr').forEach(row => {
         const select = row.querySelector('.issue-item-select');
-        const qtyCell = row.querySelector('.col-qty:last-child');
-        const priceCell = row.querySelector('.col-price');
-        const unitCell = row.children[2];
-
         if (!select || !select.value) return;
-        const quantity = parseInt(qtyCell ? qtyCell.textContent.trim() : '0', 10);
+        const quantity = parseInt(toWesternDigits(row.children[5].textContent.trim()), 10) || 0;
         if (quantity <= 0) return;
-
-        const itemName = select.options[select.selectedIndex] ? select.options[select.selectedIndex].text : '';
-        const unit = unitCell ? unitCell.textContent.trim() : '';
-        const price = parseFloat(priceCell ? priceCell.textContent.trim() : '0') || 0;
-
+        const price = parseFloat(toWesternDigits(row.children[7].textContent.trim())) || 0;
         items.push({
           itemId: select.value,
-          itemName: itemName,
-          unit: unit,
+          itemName: select.options[select.selectedIndex] ? select.options[select.selectedIndex].text : '',
+          unit: row.children[2].textContent.trim(),
           quantity: quantity,
           price: price,
           total: quantity * price
         });
-        validCount++;
       });
-
-      if (validCount === 0) {
-        alert('لا توجد أصناف صالحة للحفظ. يرجى اختيار صنف وإدخال الكمية.');
-        return;
-      }
-
-      const invoice = {
-        invoiceNo: permisoNo || 'إذن-' + new Date().toISOString().split('T')[0],
-        store: storeValue,
-        storeName: storeName ? storeName.text : '',
-        requestDate: reqDate,
-        studentName: studentName,
-        sndNo: sndNo,
-        shatbNo: shatbNo,
+      if (!items.length) { alert('لا توجد أصناف صالحة للحفظ. اختر صنفًا واكتب الكمية في عمود "الكمية المنصرفة".'); return null; }
+      const leftDateEl = document.getElementById('issue-date-input2');
+      const date = leftDateEl && leftDateEl.value.trim() ? toWesternDigits(leftDateEl.value.trim()) : new Date().toISOString().split('T')[0];
+      const reqDateEl = document.getElementById('issue-date-input');
+      return {
+        invoiceNo: permisoNo,
+        supplier: supplierOpt ? supplierOpt.text : '',
+        supplierValue: supplierSelect ? supplierSelect.value : '',
+        store: supplierSelect ? supplierSelect.value : '',
+        storeName: supplierOpt ? supplierOpt.text : '',
+        shatbNo: fieldText('shatb-no-input'),
+        date: date,
+        requestDate: reqDateEl ? reqDateEl.value.trim() : '',
+        studentName: fieldText('requester-name-input'),
+        sndNo: fieldText('snd-no-input'),
         items: items,
         totalAmount: items.reduce((sum, it) => sum + it.total, 0),
+        image: invoiceImageData || '',
         type: 'invoice',
         user: 'المسؤول النظام'
       };
+    }
 
+    function saveInvoiceForm() {
+      const invoice = buildInvoiceFromForm();
+      if (!invoice) return;
+      const invoices = readInvoices();
+      if (invoices.some(inv => inv.invoiceNo === invoice.invoiceNo)) {
+        alert('يوجد إذن محفوظ بنفس رقم الإذن. حمّله من قائمة "إذن محفوظ" ثم اضغط "تحديث".');
+        return;
+      }
+      invoice.id = 'INV-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substring(2, 5).toUpperCase();
+      invoice.createdAt = new Date().toISOString();
+      invoices.push(invoice);
       try {
-        if (window.movementsController && window.movementsController.dm) {
-          const savedInv = window.movementsController.dm.saveInvoice(invoice);
-          alert('تم حفظ الإذن بنجاح. رقم الإذن: ' + invoice.invoiceNo);
-        } else {
-          // Fallback: direct localStorage
-          const invKey = 'med_inv_invoices';
-          const invoices = JSON.parse(localStorage.getItem(invKey) || '[]');
-          invoice.id = 'INV-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substring(2, 5).toUpperCase();
-          invoice.createdAt = new Date().toISOString();
-          invoices.push(invoice);
-          localStorage.setItem(invKey, JSON.stringify(invoices));
-          alert('تم حفظ الإذن بنجاح. رقم الإذن: ' + invoice.invoiceNo);
-        }
+        writeInvoices(invoices);
       } catch (e) {
-        console.error(e);
-        alert('فشل حفظ الإذن: ' + e.message);
+        alert('فشل حفظ الإذن: مساحة التخزين ممتلئة، جرّب صورة أصل أصغر حجمًا.');
+        return;
+      }
+      loadedInvoiceId = invoice.id;
+      refreshSavedInvoiceSelect();
+      savePage2StateToLocalStorage();
+      alert('تم حفظ الإذن بنجاح. رقم الإذن: ' + invoice.invoiceNo + '\nستظهر الكميات (الكمية المنصرفة) في صفحة الأصناف تحت "الكميات المضافة".');
+    }
+
+    function updateInvoiceForm() {
+      if (!loadedInvoiceId) { alert('اختر إذنًا محفوظًا من القائمة أولًا، ثم اضغط "تحديث".'); return; }
+      const invoice = buildInvoiceFromForm();
+      if (!invoice) return;
+      const invoices = readInvoices();
+      const index = invoices.findIndex(inv => inv.id === loadedInvoiceId);
+      if (index === -1) { alert('الإذن المحمّل غير موجود في الحفظ.'); return; }
+      if (invoices.some((inv, i) => i !== index && inv.invoiceNo === invoice.invoiceNo)) {
+        alert('رقم الإذن مستخدم في إذن آخر محفوظ. غيّر الرقم أو حمّل ذلك الإذن.');
+        return;
+      }
+      invoice.id = loadedInvoiceId;
+      invoice.createdAt = invoices[index].createdAt || new Date().toISOString();
+      invoice.updatedAt = new Date().toISOString();
+      invoices[index] = invoice;
+      try {
+        writeInvoices(invoices);
+      } catch (e) {
+        alert('فشل تحديث الإذن: مساحة التخزين ممتلئة، جرّب صورة أصل أصغر حجمًا.');
+        return;
+      }
+      refreshSavedInvoiceSelect();
+      savePage2StateToLocalStorage();
+      alert('تم تحديث الإذن بنجاح. رقم الإذن: ' + invoice.invoiceNo);
+    }
+
+    function loadSavedInvoice(id) {
+      if (!id) { loadedInvoiceId = null; return; }
+      const inv = readInvoices().find(i => i.id === id);
+      if (!inv) return;
+      loadedInvoiceId = inv.id;
+      const supplierSelect = document.getElementById('store-select');
+      if (supplierSelect) {
+        const val = inv.supplierValue || inv.store || '';
+        supplierSelect.value = val;
+      }
+      document.getElementById('shatb-no-input').textContent = inv.shatbNo || '';
+      document.getElementById('permiso-no-input').textContent = inv.invoiceNo || '';
+      document.getElementById('requester-name-input').textContent = inv.studentName || '';
+      document.getElementById('snd-no-input').textContent = inv.sndNo || '';
+      const rightDate = document.getElementById('issue-date-input');
+      setIssueDate(inv.date || inv.requestDate || '');
+      if (rightDate) rightDate.value = inv.requestDate || inv.date || '';
+      tbody.innerHTML = '';
+      (inv.items || []).forEach(it => {
+        addIssueRow();
+        const row = tbody.lastElementChild;
+        const select = row.querySelector('.issue-item-select');
+        select.value = it.itemId || '';
+        if (!select.value && it.itemName) {
+          const byName = Array.from(select.options).find(o => o.text === it.itemName);
+          if (byName) {
+            select.value = byName.value;
+          } else {
+            const opt = document.createElement('option');
+            opt.value = it.itemId || '';
+            opt.textContent = it.itemName;
+            select.appendChild(opt);
+            select.value = opt.value;
+          }
+        }
+        if (select.onchange) select.onchange.call(select);
+        if (it.unit) row.children[2].textContent = it.unit;
+        row.children[5].textContent = it.quantity;
+        row.children[7].textContent = it.price;
+        recalcRowTotal(row);
+      });
+      while (tbody.rows.length < 11) addIssueRow();
+      invoiceImageData = inv.image || '';
+      renderInvoicePic();
+    }
+
+    function newInvoiceForm() {
+      loadedInvoiceId = null;
+      const sel = document.getElementById('saved-invoice-select');
+      if (sel) sel.value = '';
+      const supplierSelect = document.getElementById('store-select');
+      if (supplierSelect) supplierSelect.value = '';
+      ['shatb-no-input', 'permiso-no-input', 'requester-name-input', 'snd-no-input'].forEach(id => {
+        document.getElementById(id).textContent = '';
+      });
+      const today = new Date().toISOString().split('T')[0];
+      const rightDateNew = document.getElementById('issue-date-input');
+      if (rightDateNew) rightDateNew.value = today;
+      setIssueDate(today);
+      tbody.innerHTML = '';
+      for (let i = 0; i < 11; i++) addIssueRow();
+      invoiceImageData = '';
+      const fileInput = document.getElementById('invoice-image-input');
+      if (fileInput) fileInput.value = '';
+      renderInvoicePic();
+      savePage2StateToLocalStorage();
+    }
+
+    function renderInvoicePic() {
+      const img = document.getElementById('invoice-image-preview');
+      const placeholder = document.getElementById('invoice-image-placeholder');
+      const removeBtn = document.getElementById('btn-remove-pic');
+      if (invoiceImageData) {
+        img.src = invoiceImageData;
+        img.style.display = 'block';
+        placeholder.style.display = 'none';
+        removeBtn.style.display = '';
+      } else {
+        img.removeAttribute('src');
+        img.style.display = 'none';
+        placeholder.style.display = '';
+        removeBtn.style.display = 'none';
       }
     }
 
-    /* ---------- Add Items from Form to Items List (page1) ---------- */
-    function addItemsToList() {
-      const tbody = document.getElementById("issueTableBody");
-      const rows = tbody.querySelectorAll("tr");
+    function removeInvoicePic() {
+      invoiceImageData = '';
+      document.getElementById('invoice-image-input').value = '';
+      renderInvoicePic();
+    }
 
-      const itemsToAdd = [];
-      rows.forEach(row => {
-        const select = row.querySelector('.issue-item-select');
-        const qtyCell = row.querySelector('.col-qty:last-child');
-        const priceCell = row.querySelector('.col-price');
-        const unitCell = row.children[2];
+    document.getElementById('invoice-image-input').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) { alert('يرجى اختيار ملف صورة.'); return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const max = 1200;
+          const scale = Math.min(1, max / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          invoiceImageData = canvas.toDataURL('image/jpeg', 0.85);
+          renderInvoicePic();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
 
-        if (!select || !select.value) return;
-        const quantity = parseInt(qtyCell ? qtyCell.textContent.trim() : '0', 10);
-        if (quantity <= 0) return;
+    function printOriginalPic() {
+      if (!invoiceImageData) { alert('لا توجد صورة أصل لهذا الإذن. ارفع الصورة أولًا.'); return; }
+      const w = window.open('', '_blank');
+      if (!w) { alert('تعذّر فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة ثم حاول مرة أخرى.'); return; }
+      w.document.write('<!DOCTYPE html><html dir="rtl"><head><title>صورة الأصل</title><style>body{margin:0}img{width:100%;height:auto}</style></head><body><img src="' + invoiceImageData + '" onload="window.print()"></body></html>');
+      w.document.close();
+    }
 
-        const itemName = select.options[select.selectedIndex] ? select.options[select.selectedIndex].text : '';
-        const unit = unitCell ? unitCell.textContent.trim() : 'قطعة';
-        const price = parseFloat(priceCell ? priceCell.textContent.trim() : '0') || 0;
+    refreshSavedInvoiceSelect();
 
-        itemsToAdd.push({
-          name: itemName,
-          category: 'عام',
-          unit: unit,
-          quantity: quantity,
-          minStock: 0,
-          location: '',
-          expiryDate: '',
-          price: price,
-          description: 'أُضيف من إذن صرف'
-        });
-      });
-
-      if (itemsToAdd.length === 0) {
-        alert('لا توجد أصناف صالحة للإضافة. يرجى اختيار صنف وإدخال الكمية.');
-        return;
-      }
-
-      try {
-        if (window.movementsController && window.movementsController.dm) {
-          const dm = window.movementsController.dm;
-          let added = 0;
-          itemsToAdd.forEach(it => {
-            const r = dm.addItem(it);
-            if (r) added++;
-          });
-          alert('تم إضافة ' + added + ' صنف إلى قائمة الأصناف في الصفحة 1.');
-          // Refresh page1 items table if itemsController exists
-          if (window.itemsController) window.itemsController.render();
-        } else {
-          // Fallback: direct localStorage
-          const itemsKey = 'med_inv_items';
-          const existing = JSON.parse(localStorage.getItem(itemsKey) || '[]');
-          let added = 0;
-          itemsToAdd.forEach(it => {
-            const newItem = { ...it, id: 'ITEM-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substring(2, 5).toUpperCase(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
-            existing.push(newItem);
-            added++;
-          });
-          localStorage.setItem(itemsKey, JSON.stringify(existing));
-          alert('تم إضافة ' + added + ' صنف إلى قائمة الأصناف في الصفحة 1.');
-        }
-      } catch (e) {
-        console.error(e);
-        alert('فشل الإضافة: ' + e.message);
-      }
+    const invoiceToOpen = new URLSearchParams(window.location.search).get('invoice');
+    if (invoiceToOpen) {
+      loadSavedInvoice(invoiceToOpen);
+      refreshSavedInvoiceSelect();
     }
   </script>
 </body>
