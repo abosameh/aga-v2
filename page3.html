@@ -29,9 +29,7 @@
       <li><a href="page5.html">الجرد</a></li>
     </ul>
     <div class="navbar-actions">
-      <button class="btn-icon" title="القائمة">
-        ☰
-      </button>
+      <button class="btn-icon" title="القائمة">☰</button>
       <button class="mobile-menu-toggle" id="mobile-menu-toggle">
         <span></span><span></span><span></span>
       </button>
@@ -75,7 +73,7 @@
 
       <!-- Stats Cards -->
       <div class="stats-grid">
-        <div class="stat-card">
+        <div class="stat-card out-stat">
           <div class="stat-icon">📤</div>
           <div class="stat-value" id="stat-movement-qty">0</div>
           <div class="stat-label">إجمالي الكمية المخرجة</div>
@@ -104,57 +102,47 @@
           </div>
         </div>
       </div>
+
     </div>
   </main>
 
-  <!-- Add/Edit Movement Modal -->
-  <div class="modal-overlay" id="modal-movement">
-    <div class="modal">
-      <div class="modal-header">
-        <div class="modal-title">✏️ <span id="modal-movement-title">إضافة حركة إخراج جديدة</span></div>
-        <button class="modal-close" onclick="closeModal('modal-movement')">✕</button>
-      </div>
-      <div class="modal-body">
-        <form id="movement-form" novalidate>
-          <input type="hidden" name="movement-type" id="movement-type" value="out">
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label">رقم الحركة (توليد تلقائي)</label>
-              <input type="text" name="movementId" class="form-control" placeholder="يُولد تلقائياً" readonly>
-            </div>
-            <div class="form-group">
-              <label class="form-label">اختر الصنف</label>
-              <select name="movementItem" id="movement-item" class="form-control" required>
-                <option value="">اختر صنفًا من القائمة</option>
-              </select>
-            </div>
+  <!-- Add/Edit Movement Modal (inline form at bottom of table) -->
+  <div class="card" id="add-movement-card" style="margin-top:1.5rem; display:none;">
+    <div class="card-header">
+      <span class="card-title">إضافة حركة إخراج جديدة</span>
+      <button class="btn btn-secondary btn-sm" onclick="toggleAddMovementForm()">إلغاء</button>
+    </div>
+    <div class="card-body">
+      <form id="movement-form" novalidate>
+        <input type="hidden" name="movement-type" id="movement-type" value="out">
+        <input type="hidden" name="movementId" id="movementId">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">اختر الصنف</label>
+            <select name="movementItem" id="movement-item" class="form-control" required>
+              <option value="">اختر صنفًا من القائمة</option>
+            </select>
           </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label">الكمية المخرجة</label>
-              <input type="number" name="movementQuantity" id="movement-quantity" class="form-control" min="1" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label">الكمية المتوفرة بالنظام</label>
-              <input type="number" name="movementSystemQty" id="movement-system-qty" class="form-control" readonly>
-            </div>
+          <div class="form-group">
+            <label class="form-label">الكمية المخرجة</label>
+            <input type="number" name="movementQuantity" id="movement-quantity" class="form-control" min="1" required>
           </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label">تاريخ الحركة</label>
-              <input type="date" name="movementDate" id="movement-date" class="form-control" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label">رقم الاذن</label>
-              <input type="text" name="movementReason" id="movement-reason" class="form-control" placeholder="رقم إذن الصرف" required>
-            </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">تاريخ الحركة</label>
+            <input type="date" name="movementDate" id="movement-date" class="form-control" required>
           </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" id="btn-reset-movement">إعادة تعيين</button>
-            <button type="button" class="btn btn-primary" id="btn-save-movement">حفظ</button>
+          <div class="form-group">
+            <label class="form-label">رقم الاذن</label>
+            <input type="text" name="movementReason" id="movement-reason" class="form-control" placeholder="رقم إذن الصرف" required>
           </div>
-        </form>
-      </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="toggleAddMovementForm()">إلغاء</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-save-movement-inline">حفظ الحركة</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -162,12 +150,21 @@
 
   <script src="js/app.js"></script>
   <script>
-    function closeModal(id) {
-      const m = document.getElementById(id);
-      if (m) m.classList.remove('open');
-      document.body.style.overflow = '';
+    // Toggle add movement form
+    function toggleAddMovementForm() {
+      const card = document.getElementById('add-movement-card');
+      if (card.style.display === 'none') {
+        card.style.display = 'block';
+        card.scrollIntoView({ behavior: 'smooth' });
+        document.getElementById('movement-item').focus();
+      } else {
+        card.style.display = 'none';
+        document.getElementById('movement-form').reset();
+        document.getElementById('movementId').value = '';
+      }
     }
 
+    // Mobile sidebar toggle
     const toggle = document.getElementById('mobile-menu-toggle');
     const sidebar = document.getElementById('sidebar');
     const overlay = document.getElementById('sidebar-overlay');
@@ -180,6 +177,70 @@
       sidebar.classList.remove('open');
       overlay.classList.remove('open');
       document.body.style.overflow = '';
+    });
+
+    // Set today's date as default
+    document.getElementById('movement-date').value = new Date().toISOString().split('T')[0];
+
+    // Save movement from inline form
+    document.getElementById('btn-save-movement-inline').addEventListener('click', function() {
+      const form = document.getElementById('movement-form');
+      const formData = new FormData(form);
+      const values = {};
+      for (const [key, value] of formData.entries()) {
+        values[key] = value;
+      }
+
+      // Validation
+      if (!values.movementItem) {
+        alert('يرجى اختيار صنف');
+        return;
+      }
+      if (!values.movementQuantity || parseInt(values.movementQuantity, 10) <= 0) {
+        alert('الكمية يجب أن تكون أكبر من صفر');
+        return;
+      }
+
+      const item = window.movementsController.dm.getItemById(values.movementItem);
+      if (!item) {
+        alert('الصنف المحدد غير موجود');
+        return;
+      }
+
+      // Validate stock
+      const requested = parseInt(values.movementQuantity, 10);
+      if (requested > item.quantity) {
+        alert(`الكمية المتاحة فقط ${item.quantity}`);
+        return;
+      }
+
+      const movementData = {
+        type: 'out',
+        itemId: values.movementItem,
+        itemName: item.name,
+        quantity: values.movementQuantity,
+        date: values.movementDate,
+        reason: values.movementReason || ''
+      };
+
+      const isEdit = values.movementId && values.movementId !== '';
+      let result;
+
+      if (isEdit) {
+        // Edit existing movement
+        window.movementsController.dm.deleteMovement(values.movementId);
+        result = window.movementsController.dm.addMovement(movementData);
+      } else {
+        result = window.movementsController.dm.addMovement(movementData);
+      }
+
+      if (result) {
+        window.movementsController.render();
+        toggleAddMovementForm();
+        window.movementsController.ui.showToast(isEdit ? 'تم تعديل الحركة بنجاح' : 'تم إضافة الحركة بنجاح', 'success');
+      } else {
+        window.movementsController.ui.showToast('فشل حفظ الحركة', 'danger');
+      }
     });
   </script>
 </body>

@@ -113,7 +113,8 @@
     }
 
     .issue-table thead th {
-      background: #f5f5f5;
+      background: var(--primary-color);
+      color: #fff;
       font-weight: bold;
       height: 46px;
       border-top: 2px solid #000;
@@ -149,12 +150,10 @@
     .col-code { width: 7%; }
     .col-name { width: 26%; }
     .col-unit { width: 7%; }
-    .col-qty { width: 9%; }
+    .col-qty { width: 12%; }
     .col-status { width: 9%; }
-    .col-price-main { width: 7%; }
-    .col-price-sub { width: 3.5%; }
-    .col-val-main { width: 7%; }
-    .col-val-sub { width: 3.5%; }
+    .col-price { width: 10%; }
+    .col-value { width: 10%; }
     .col-notes { width: 11%; }
 
     .issue-item-select {
@@ -281,7 +280,9 @@
       <!-- Issue Voucher Form (from 1.html) -->
       <div class="print-toolbar">
         <button onclick="addIssueRow()">إضافة صف</button>
-        <button onclick="saveIssueForm()">حفظ الأصناف</button>
+        <button onclick="saveInvoice()">💾 حفظ الإذن</button>
+        <button onclick="addItemsToList()">➕ إضافة الأصناف لقائمة الأصناف</button>
+        <button onclick="saveIssueForm()">حفظ الأصناف (حركات)</button>
         <button onclick="window.print()">طباعة إذن الصرف</button>
       </div>
 
@@ -289,18 +290,33 @@
         <div class="header-top">
           <div class="header-right">
             <div>مصلحة: <span class="line-input" contenteditable="true">وزارة الصحة والسكان</span></div>
-            <div>مخزن: <span class="line-input" contenteditable="true">مخزن مستشفى أجا النموذجي</span></div>
-            <div>تاريخ الطلب: <span class="line-input short" contenteditable="true">&nbsp;&nbsp;/&nbsp;&nbsp;/&nbsp;&nbsp;</span></div>
+            <div>مخزن: <select id="store-select" class="form-control" style="display:inline-block; min-width:180px; padding:4px 8px; font-size:14px; border:1px solid #ccc; border-radius:4px; background:#fff; color:#1f2937;">
+              <option value="">اختر المخزن</option>
+              <option value="مخزن المنصورة">مخزن المنصورة</option>
+              <option value="مخزن الإدارة">مخزن الإدارة</option>
+              <option value="مقاصة">مقاصة</option>
+              <option value="إدارة المعامل">إدارة المعامل</option>
+              <option value="فاتورة شركة">فاتورة شركة</option>
+              <option value="مستشفى عام">مستشفى عام</option>
+              <option value="مخزن مطبوعات الوزارة">مخزن مطبوعات الوزارة</option>
+              <option value="المطابع الأميرية">المطابع الأميرية</option>
+              <option value="مخزن المبادرات">مخزن المبادرات</option>
+            </select></div>
+            <div>تاريخ الطلب: <input type="text" id="issue-date-input" placeholder="YYYY-MM-DD" style="width:120px; padding:4px; font-size:13px; font-family:'Cairo',Arial,sans-serif;"></div>
             <div>اسم الطالب: <span class="line-input" contenteditable="true"></span></div>
           </div>
 
           <div class="header-center">
             <h1>طلب وإذن صرف</h1>
+            <div style="margin-top:8px; text-align:center;">
+              <div style="font-size:13px; color:#333; margin-bottom:4px;">رقم الشطب</div>
+              <span class="line-input" contenteditable="true" style="width:40px; height:40px; line-height:40px; border-radius:50%; border:1px solid #000; text-align:center; display:inline-block; font-weight:bold; font-size:14px;"></span>
+            </div>
           </div>
 
           <div class="header-left">
             <div class="form-title-badge">(نموذج 2 مخازن حكومية)</div>
-            <div>رقم الإذن: <span class="line-input short" contenteditable="true"></span> &nbsp; التاريخ: <span class="line-input short" contenteditable="true">&nbsp;&nbsp;/&nbsp;&nbsp;/&nbsp;&nbsp;</span></div>
+            <div>رقم الإذن: <span class="line-input short" contenteditable="true"></span> &nbsp; التاريخ: <input type="text" id="issue-date-input2" placeholder="YYYY-MM-DD" style="width:120px; padding:4px; font-size:13px; font-family:'Cairo',Arial,sans-serif;"></div>
             <div>(*) سند الصرف: <span class="line-input" contenteditable="true"></span></div>
           </div>
         </div>
@@ -311,12 +327,10 @@
               <th class="col-code">رقم<br>الصفحة</th>
               <th class="col-name">اسم الصنف</th>
               <th class="col-unit">الوحدة</th>
-              <th class="col-qty">الكمية<br>المطلوبة</th>
-              <th class="col-qty">الكمية<br>المصرح بها</th>
               <th class="col-qty">الكمية<br>المنصرفة</th>
               <th class="col-status">حالة الصنف</th>
-              <th colspan="2">سعر الوحدة</th>
-              <th colspan="2">القيمة</th>
+              <th class="col-price">سعر الوحدة</th>
+              <th class="col-value">القيمة</th>
               <th class="col-notes">ملاحظات</th>
             </tr>
           </thead>
@@ -344,22 +358,6 @@
           <div class="sig-box">
             <div>توقيع المستلم</div>
             <div class="sig-line"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Existing movements table (for management) -->
-      <div class="card" style="margin-top:2rem;">
-        <div class="card-header">
-          <span class="card-title">سجل حركات الإدخال المسجلة</span>
-          <div class="search-box" style="max-width:300px;">
-            <input type="text" id="movement-search" placeholder="البحث باسم الصنف أو رقم الاذن...">
-            <span class="search-icon">🔍</span>
-          </div>
-        </div>
-        <div class="card-body" style="padding:0;">
-          <div class="table-container">
-            <div id="movements-table-body"></div>
           </div>
         </div>
       </div>
@@ -444,6 +442,33 @@
     /* ---------- Issue Voucher Form (from 1.html) ---------- */
     const tbody = document.getElementById("issueTableBody");
 
+    // Set today's date as default
+    ['issue-date-input', 'issue-date-input2'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = new Date().toISOString().split('T')[0];
+    });
+
+    // Save date and store to localStorage for cross-page access (page 4 detail view)
+    function savePage2StateToLocalStorage() {
+      const dateInput = document.getElementById('issue-date-input');
+      const dateInput2 = document.getElementById('issue-date-input2');
+      const storeSelect = document.getElementById('store-select');
+      const storeVal = storeSelect ? storeSelect.value : '';
+      const storeNameVal = storeSelect ? (storeSelect.options[storeSelect.selectedIndex] ? storeSelect.options[storeSelect.selectedIndex].text : '') : '';
+      localStorage.setItem('page2_date', dateInput ? dateInput.value : '');
+      localStorage.setItem('page2_date2', dateInput2 ? dateInput2.value : '');
+      localStorage.setItem('page2_store', storeVal);
+      localStorage.setItem('page2_store_name', storeNameVal);
+    }
+
+    // Listen for changes on date inputs and store dropdown
+    ['issue-date-input', 'issue-date-input2'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', savePage2StateToLocalStorage);
+    });
+    const storeSelect = document.getElementById('store-select');
+    if (storeSelect) storeSelect.addEventListener('change', savePage2StateToLocalStorage);
+
     function loadIssueItems() {
       let items = [];
       try {
@@ -459,7 +484,8 @@
       const items = loadIssueItems();
       let html = '<option value="">اختر صنفًا</option>';
       items.forEach(it => {
-        html += `<option value="${it.id}">${it.name}</option>`;
+        const safeName = String(it.name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        html += `<option value="${it.id}">${safeName}</option>`;
       });
       return html;
     }
@@ -471,13 +497,9 @@
         "col-name",
         "col-unit",
         "col-qty",
-        "col-qty",
-        "col-qty",
         "col-status",
-        "col-price-main",
-        "col-price-sub",
-        "col-val-main",
-        "col-val-sub",
+        "col-price",
+        "col-value",
         "col-notes"
       ];
       classes.forEach((cls, idx) => {
@@ -544,30 +566,27 @@
 
       // Get header values
       const permisoInput = document.querySelector('.header-left .line-input.short');
-      const dateInput = document.querySelector('.header-right .line-input.short');
+      const dateInput = document.getElementById('issue-date-input');
       const permisoNo = permisoInput ? permisoInput.textContent.trim() : '';
 
       // Determine issue date: use form date if valid, otherwise today
       let issueDate = new Date().toISOString().split('T')[0];
-      if (dateInput) {
-        const rawDate = dateInput.textContent.trim().replace(/[^\d\-\/]/g, '');
-        if (rawDate && rawDate !== '///' && rawDate !== '---') {
-          // Try to parse dd/mm/yyyy or dd-mm-yyyy
-          const parts = rawDate.split(/[\/\-]/);
-          if (parts.length === 3) {
-            const d = parseInt(parts[0], 10);
-            const m = parseInt(parts[1], 10);
-            const y = parseInt(parts[2], 10);
-            if (!isNaN(d) && !isNaN(m) && !isNaN(y) && d > 0 && m > 0 && m <= 12) {
-              issueDate = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-            }
-          }
-        }
+      if (dateInput && dateInput.value) {
+        issueDate = dateInput.value;
       }
 
       rows.forEach(row => {
         const select = row.querySelector('.issue-item-select');
-        const qtyCell = row.children[5]; // الكمية المنصرفة
+        const qtyCell = row.children[5]; // الكمية المنصرفة (العمود السادس،index 5)
+
+        console.log('Row check:', {
+          childrenCount: row.children.length,
+          hasSelect: !!select,
+          selectValue: select ? select.value : null,
+          qtyCellTag: qtyCell ? qtyCell.tagName : null,
+          qtyCellClass: qtyCell ? qtyCell.className : null,
+          qtyText: qtyCell ? qtyCell.textContent : null
+        });
 
         if (!select || !select.value) {
           skipped++;
@@ -575,14 +594,19 @@
         }
 
         const quantity = parseInt(qtyCell ? qtyCell.textContent.trim() : '0', 10) || 0;
+        console.log('Quantity parsed:', quantity, 'from text:', qtyCell ? qtyCell.textContent : 'null');
+
         if (quantity <= 0) {
           skipped++;
           return;
         }
 
-        // Save as movement type 'in'
+        // Save as movement type 'in' (إضافة إلى المخزون - الكميات المضافة)
         try {
           const movements = JSON.parse(localStorage.getItem('med_inv_movements') || '[]');
+          const storeSelectEl = document.getElementById('store-select');
+          const storeVal = storeSelectEl ? storeSelectEl.value : '';
+          const storeNameVal = storeSelectEl ? (storeSelectEl.options[storeSelectEl.selectedIndex] ? storeSelectEl.options[storeSelectEl.selectedIndex].text : '') : '';
           const movement = {
             id: 'MOV-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substring(2, 5).toUpperCase(),
             type: 'in',
@@ -591,7 +615,9 @@
             quantity: quantity,
             date: issueDate,
             reason: permisoNo || 'إذن صرف',
-            user: 'المسؤول النظام'
+            user: 'المسؤول النظام',
+            store: storeVal,
+            storeName: storeNameVal
           };
           movements.push(movement);
           localStorage.setItem('med_inv_movements', JSON.stringify(movements));
@@ -607,9 +633,166 @@
           window.movementsController.dm.movements = JSON.parse(localStorage.getItem('med_inv_movements') || '[]');
           window.movementsController.render();
         }
-        alert('تم حفظ ' + saved + ' صنف كحركات إدخال بنجاح. ستظهر في صفحة الأصناف تحت "المضافة خلال الشهر".');
+        alert('تم حفظ ' + saved + ' صنف كحركات إضافة بنجاح. ستظهر هذه الكميات في صفحة الأصناف تحت "الكميات المضافة".');
       } else {
         alert('لا توجد أصناف صالحة للحفظ. يرجى اختيار صنف وإدخال الكمية في عمود "الكمية المنصرفة".');
+      }
+    }
+
+    /* ---------- Save Invoice (إذن نفسه) ---------- */
+    function saveInvoice() {
+      const tbody = document.getElementById("issueTableBody");
+      const rows = tbody.querySelectorAll("tr");
+
+      // Header values
+      const storeSelect = document.getElementById("store-select");
+      const storeName = storeSelect ? storeSelect.options[storeSelect.selectedIndex] : null;
+      const storeValue = storeSelect ? storeSelect.value : '';
+
+      const permisoInput = document.querySelector('.header-left .line-input.short');
+      const dateInput = document.querySelector('.header-right .line-input.short');
+      const studentInput = document.querySelector('.header-right .line-input:not(.short)');
+      const sndInput = document.querySelector('.header-left .line-input:not(.short)');
+      const shatbInput = document.querySelector('.header-center .line-input');
+
+      const permisoNo = permisoInput ? permisoInput.textContent.trim() : '';
+      const reqDate = dateInput ? dateInput.textContent.trim() : '';
+      const studentName = studentInput ? studentInput.textContent.trim() : '';
+      const sndNo = sndInput ? sndInput.textContent.trim() : '';
+      const shatbNo = shatbInput ? shatbInput.textContent.trim() : '';
+
+      // Collect line items
+      const items = [];
+      let validCount = 0;
+      rows.forEach(row => {
+        const select = row.querySelector('.issue-item-select');
+        const qtyCell = row.querySelector('.col-qty');
+        const priceCell = row.querySelector('.col-price');
+        const unitCell = row.children[2];
+
+        if (!select || !select.value) return;
+        const quantity = parseInt(qtyCell ? qtyCell.textContent.trim() : '0', 10);
+        if (quantity <= 0) return;
+
+        const itemName = select.options[select.selectedIndex] ? select.options[select.selectedIndex].text : '';
+        const unit = unitCell ? unitCell.textContent.trim() : '';
+        const price = parseFloat(priceCell ? priceCell.textContent.trim() : '0') || 0;
+
+        items.push({
+          itemId: select.value,
+          itemName: itemName,
+          unit: unit,
+          quantity: quantity,
+          price: price,
+          total: quantity * price
+        });
+        validCount++;
+      });
+
+      if (validCount === 0) {
+        alert('لا توجد أصناف صالحة للحفظ. يرجى اختيار صنف وإدخال الكمية.');
+        return;
+      }
+
+      const invoice = {
+        invoiceNo: permisoNo || 'إذن-' + new Date().toISOString().split('T')[0],
+        store: storeValue,
+        storeName: storeName ? storeName.text : '',
+        requestDate: reqDate,
+        studentName: studentName,
+        sndNo: sndNo,
+        shatbNo: shatbNo,
+        items: items,
+        totalAmount: items.reduce((sum, it) => sum + it.total, 0),
+        type: 'invoice',
+        user: 'المسؤول النظام'
+      };
+
+      try {
+        if (window.movementsController && window.movementsController.dm) {
+          const savedInv = window.movementsController.dm.saveInvoice(invoice);
+          alert('تم حفظ الإذن بنجاح. رقم الإذن: ' + invoice.invoiceNo);
+        } else {
+          // Fallback: direct localStorage
+          const invKey = 'med_inv_invoices';
+          const invoices = JSON.parse(localStorage.getItem(invKey) || '[]');
+          invoice.id = 'INV-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substring(2, 5).toUpperCase();
+          invoice.createdAt = new Date().toISOString();
+          invoices.push(invoice);
+          localStorage.setItem(invKey, JSON.stringify(invoices));
+          alert('تم حفظ الإذن بنجاح. رقم الإذن: ' + invoice.invoiceNo);
+        }
+      } catch (e) {
+        console.error(e);
+        alert('فشل حفظ الإذن: ' + e.message);
+      }
+    }
+
+    /* ---------- Add Items from Form to Items List (page1) ---------- */
+    function addItemsToList() {
+      const tbody = document.getElementById("issueTableBody");
+      const rows = tbody.querySelectorAll("tr");
+
+      const itemsToAdd = [];
+      rows.forEach(row => {
+        const select = row.querySelector('.issue-item-select');
+        const qtyCell = row.querySelector('.col-qty');
+        const priceCell = row.querySelector('.col-price');
+        const unitCell = row.children[2];
+
+        if (!select || !select.value) return;
+        const quantity = parseInt(qtyCell ? qtyCell.textContent.trim() : '0', 10);
+        if (quantity <= 0) return;
+
+        const itemName = select.options[select.selectedIndex] ? select.options[select.selectedIndex].text : '';
+        const unit = unitCell ? unitCell.textContent.trim() : 'قطعة';
+        const price = parseFloat(priceCell ? priceCell.textContent.trim() : '0') || 0;
+
+        itemsToAdd.push({
+          name: itemName,
+          category: 'عام',
+          unit: unit,
+          quantity: quantity,
+          minStock: 0,
+          location: '',
+          expiryDate: '',
+          price: price,
+          description: 'أُضيف من إذن صرف'
+        });
+      });
+
+      if (itemsToAdd.length === 0) {
+        alert('لا توجد أصناف صالحة للإضافة. يرجى اختيار صنف وإدخال الكمية.');
+        return;
+      }
+
+      try {
+        if (window.movementsController && window.movementsController.dm) {
+          const dm = window.movementsController.dm;
+          let added = 0;
+          itemsToAdd.forEach(it => {
+            const r = dm.addItem(it);
+            if (r) added++;
+          });
+          alert('تم إضافة ' + added + ' صنف إلى قائمة الأصناف في الصفحة 1.');
+          // Refresh page1 items table if itemsController exists
+          if (window.itemsController) window.itemsController.render();
+        } else {
+          // Fallback: direct localStorage
+          const itemsKey = 'med_inv_items';
+          const existing = JSON.parse(localStorage.getItem(itemsKey) || '[]');
+          let added = 0;
+          itemsToAdd.forEach(it => {
+            const newItem = { ...it, id: 'ITEM-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substring(2, 5).toUpperCase(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+            existing.push(newItem);
+            added++;
+          });
+          localStorage.setItem(itemsKey, JSON.stringify(existing));
+          alert('تم إضافة ' + added + ' صنف إلى قائمة الأصناف في الصفحة 1.');
+        }
+      } catch (e) {
+        console.error(e);
+        alert('فشل الإضافة: ' + e.message);
       }
     }
   </script>

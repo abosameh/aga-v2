@@ -13,7 +13,8 @@ const STORAGE_KEYS = {
   movements: 'med_inv_movements',
   stocktakes: 'med_inv_stocktakes',
   users: 'med_inv_users',
-  settings: 'med_inv_settings'
+  settings: 'med_inv_settings',
+  invoices: 'med_inv_invoices'
 };
 
 // --------------------------------------------------------------------------
@@ -221,9 +222,8 @@ class DataManager {
   /* --------------------- Items --------------------- */
 
   /**
-   * At the start of a new month, move the previous month's total
-   * (opening balance + monthly additions) into the item's opening balance
-   * ("الرصيد الحالي") and reset the monthly additions counter.
+   * At the start of a new month, move the previous month's closing balance
+   * (opening + totalIn - totalOut) into the item's quantity as the new opening balance.
    * This runs once per month.
    */
   ensureMonthRollover() {
@@ -234,21 +234,28 @@ class DataManager {
 
     const prevMonthDate = new Date(now.getFullYear(), now.getMonth(), 0);
     const prevYear = prevMonthDate.getFullYear();
-    const prevMonth = prevMonthDate.getMonth();
+    const prevMonth = prevMonthDate.getMonth() + 1;
 
     this.items.forEach(item => {
-      const prevMonthAdded = this.movements
-        .filter(m => {
-          if (m.itemId !== item.id || m.type !== 'in') return false;
-          const d = new Date(m.date);
-          return d.getFullYear() === prevYear && d.getMonth() === prevMonth;
-        })
+      const prevMovements = this.movements.filter(m => {
+        if (m.itemId !== item.id) return false;
+        const d = new Date(m.date);
+        return d.getFullYear() === prevYear && d.getMonth() + 1 === prevMonth;
+      });
+
+      const prevTotalIn = prevMovements
+        .filter(m => m.type === 'in')
         .reduce((sum, m) => sum + (parseInt(m.quantity, 10) || 0), 0);
 
-      if (prevMonthAdded > 0) {
-        item.quantity = item.quantity + prevMonthAdded;
-        item.updatedAt = new Date().toISOString();
-      }
+      const prevTotalOut = prevMovements
+        .filter(m => m.type === 'out')
+        .reduce((sum, m) => sum + (parseInt(m.quantity, 10) || 0), 0);
+
+      // Previous month closing balance becomes this month opening balance
+      const prevClosingBalance = (parseInt(item.quantity, 10) || 0) + prevTotalIn - prevTotalOut;
+
+      item.quantity = prevClosingBalance;
+      item.updatedAt = new Date().toISOString();
     });
 
     this.settings.lastRolloverMonth = currentMonthKey;
@@ -268,44 +275,415 @@ class DataManager {
   addItem(itemData) {
     const item = Storage.create(STORAGE_KEYS.items, {
       name: itemData.name,
-      category: itemData.category,
-      unit: itemData.unit,
+      category: itemData.category || 'عام',
+      unit: itemData.unit || 'قطعة',
       quantity: parseInt(itemData.quantity, 10) || 0,
       minStock: parseInt(itemData.minStock, 10) || 0,
-      location: itemData.location,
-      expiryDate: itemData.expiryDate,
+      location: itemData.location || '',
+      expiryDate: itemData.expiryDate || '',
       price: parseFloat(itemData.price) || 0,
-      description: itemData.description
+      description: itemData.description || '',
+      supplier: itemData.supplier || ''
     });
     this.items.push(item);
+    AuditLog.log('create', 'item', item.id, `إضافة صنف: ${item.name}`);
     return item;
   }
 
   updateItem(id, itemData) {
     const updated = Storage.update(STORAGE_KEYS.items, id, {
       name: itemData.name,
-      category: itemData.category,
-      unit: itemData.unit,
+      category: itemData.category || 'عام',
+      unit: itemData.unit || 'قطعة',
       quantity: parseInt(itemData.quantity, 10) || 0,
       minStock: parseInt(itemData.minStock, 10) || 0,
-      location: itemData.location,
-      expiryDate: itemData.expiryDate,
+      location: itemData.location || '',
+      expiryDate: itemData.expiryDate || '',
       price: parseFloat(itemData.price) || 0,
-      description: itemData.description
+      description: itemData.description || '',
+      supplier: itemData.supplier || ''
     });
     if (updated) {
       const index = this.items.findIndex(i => i.id === id);
       this.items[index] = updated;
     }
+    AuditLog.log('update', 'item', id, `تعديل صنف: ${updated ? updated.name : id}`);
     return updated;
   }
 
   deleteItem(id) {
+    const item = this.getItemById(id);
     const deleted = Storage.delete(STORAGE_KEYS.items, id);
     if (deleted) {
       this.items = this.items.filter(i => i.id !== id);
     }
+    AuditLog.log('delete', 'item', id, `حذف صنف: ${item ? item.name : id}`);
     return deleted;
+  }
+
+  /**
+   * Delete all items from the inventory
+   * @returns {number} Count of deleted items
+   */
+  deleteAllItems() {
+    const count = this.items.length;
+    this.items.forEach(item => {
+      AuditLog.log('delete', 'item', item.id, `مسح جماعي للصنف: ${item.name}`);
+    });
+    this.items = [];
+    Storage.write(STORAGE_KEYS.items, []);
+    AuditLog.log('delete', 'item', 'all', `مسح جميع الأصناف (${count} صنف)`);
+    return count;
+  }
+
+  /**
+   * Import all 287 items from نموذج 2 مخازن حكومية catalog CSV
+   * @returns {Array} Imported items
+   */
+  importGovernmentCatalog() {
+    // First try to load from CSV file, fall back to embedded catalog
+    try {
+      const csvContent = this.loadGovernmentCatalogCSV();
+      if (csvContent) {
+        const imported = this.importItemsFromCSV(csvContent);
+        // Update to set proper category for government catalog items
+        imported.forEach(item => {
+          item.category = 'مخازن حكومية';
+          this.updateItem(item.id, { category: item.category });
+        });
+        AuditLog.log('import', 'item', 'all', `استيراد ${imported.length} صنف من كتل المخازن الحكومية من ملف CSV`);
+        return imported;
+      }
+    } catch (e) {
+      console.error('Error loading government catalog CSV:', e);
+    }
+
+    // Fallback: import from embedded catalog data
+    return this.importGovernmentCatalogFromData();
+  }
+
+  /**
+   * Load government catalog CSV content (287 items)
+   * @returns {string|null} CSV content or null if file not found
+   */
+  loadGovernmentCatalogCSV() {
+    // This would be implemented when loading from actual CSV file
+    // For now, return null to trigger embedded catalog fallback
+    return null;
+  }
+
+  /**
+   * Import from embedded government catalog data (all 287 items)
+   * @returns {Array} Imported items
+   */
+  importGovernmentCatalogFromData() {
+    const catalog = [
+      { name: "سرنجة طبية 1 سم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 1)" },
+      { name: "سرنجة طبية 3 سم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 2)" },
+      { name: "سرنجة طبية 5 سم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 3)" },
+      { name: "سرنجة طبية 10 سم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 4)" },
+      { name: "سرنجة طبية 20 سم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 5)" },
+      { name: "سرنجة طبية 50 سم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 6)" },
+      { name: "سرنجة أنسولين", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 7)" },
+      { name: "كانيولا وريدية مقاس 14", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 8)" },
+      { name: "كانيولا وريدية مقاس 16", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 9)" },
+      { name: "كانيولا وريدية مقاس 18", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 10)" },
+      { name: "كانيولا وريدية مقاس 20", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 11)" },
+      { name: "كانيولا وريدية مقاس 22", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 12)" },
+      { name: "كانيولا وريدية مقاس 24", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 13)" },
+      { name: "كانيولا وريدية مقاس 26", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 14)" },
+      { name: "جهاز إعطاء محاليل عادي", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 15)" },
+      { name: "جهاز إعطاء محاليل أطفال", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 16)" },
+      { name: "جهاز نقل دم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 17)" },
+      { name: "وصلة ثلاثية", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 18)" },
+      { name: "وصلة إطالة وريدية", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 19)" },
+      { name: "بلاستر تثبيت كانيولا", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 20)" },
+      { name: "سكالب فين / فراشة", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 21)" },
+      { name: "سنون سرنجات منفصلة", category: "مخازن حكومية", unit: "علبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 22)" },
+      { name: "تورنيكيت / رباط ضاغط", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 23)" },
+      { name: "شاش طبي رول", category: "مخازن حكومية", unit: "رول", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 24)" },
+      { name: "شاش طبي مقصوص مربعات معقم", category: "مخازن حكومية", unit: "باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 25)" },
+      { name: "شاش طبي مقصوص مربعات غير معقم", category: "مخازن حكومية", unit: "باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 26)" },
+      { name: "شاش فازلين", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 27)" },
+      { name: "قطن طبي رول", category: "مخازن حكومية", unit: "لفة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 28)" },
+      { name: "كرات قطن طبي", category: "مخازن حكومية", unit: "كيس", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 29)" },
+      { name: "رباط شاش 5 سم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 30)" },
+      { name: "رباط شاش 10 سم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 31)" },
+      { name: "رباط شاش 15 سم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 32)" },
+      { name: "رباط شاش 20 سم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 33)" },
+      { name: "رباط ضاغط 5 سم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 34)" },
+      { name: "رباط ضاغط 7.5 سم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 35)" },
+      { name: "رباط ضاغط 10 سم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 36)" },
+      { name: "رباط ضاغط 15 سم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 37)" },
+      { name: "رباط ضاغط 20 سم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 38)" },
+      { name: "بلاستر طبي قماش", category: "مخازن حكومية", unit: "بكرة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 39)" },
+      { name: "بلاستر طبي ورقي", category: "مخازن حكومية", unit: "بكرة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 40)" },
+      { name: "بلاستر طبي سيلك / ضد الماء", category: "مخازن حكومية", unit: "بكرة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 41)" },
+      { name: "ضمادة لاصقة معقمة", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 42)" },
+      { name: "بلاستر جروح جاهز", category: "مخازن حكومية", unit: "علبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 43)" },
+      { name: "غيارات متقدمة للجروح", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 44)" },
+      { name: "خيوط جراحية قابلة للامتصاص", category: "مخازن حكومية", unit: "علبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 45)" },
+      { name: "خيوط جراحية غير قابلة للامتصاص", category: "مخازن حكومية", unit: "علبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 46)" },
+      { name: "دباسة جراحية", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 47)" },
+      { name: "نازع دبابيس جراحية", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 48)" },
+      { name: "قفازات فحص لاتكس/نيتريل مقاس", category: "مخازن حكومية", unit: "علبة (100 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 49)" },
+      { name: "قفازات فحص لاتكس/نيتريل مقاس", category: "مخازن حكومية", unit: "علبة (100 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 50)" },
+      { name: "قفازات فحص لاتكس/نيتريل مقاس", category: "مخازن حكومية", unit: "علبة (100 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 51)" },
+      { name: "قفازات جراحية معقمة مقاس 6 / 6.5", category: "مخازن حكومية", unit: "زوج", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 52)" },
+      { name: "قفازات جراحية معقمة مقاس 7 / 7.5", category: "مخازن حكومية", unit: "زوج", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 53)" },
+      { name: "قفازات جراحية معقمة مقاس 8 / 8.5", category: "مخازن حكومية", unit: "زوج", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 54)" },
+      { name: "كمامات طبية 3 طبقات", category: "مخازن حكومية", unit: "علبة (50 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 55)" },
+      { name: "كمامات تنفس عالية الكفاءة", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 56)" },
+      { name: "أغطية رأس", category: "مخازن حكومية", unit: "كيس (100 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 57)" },
+      { name: "أغطية أحذية", category: "مخازن حكومية", unit: "كيس (100 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 58)" },
+      { name: "جاون طبي / مريلة عزل", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 59)" },
+      { name: "مريلة بلاستيك", category: "مخازن حكومية", unit: "باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 60)" },
+      { name: "واقي وجه / نظارة واقية", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 61)" },
+      { name: "صندوق تخلص من النفايات الحادة", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 62)" },
+      { name: "أكياس نفايات طبية حمراء", category: "مخازن حكومية", unit: "كيلو / رول", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 63)" },
+      { name: "أكياس نفايات طبية سوداء", category: "مخازن حكومية", unit: "كيلو / رول", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 64)" },
+      { name: "كحول إيثيلي 70%", category: "مخازن حكومية", unit: "لتر", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 65)" },
+      { name: "مسحات كحولية", category: "مخازن حكومية", unit: "علبة (100 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 66)" },
+      { name: "بيتادين غسول 7.5%", category: "مخازن حكومية", unit: "زجاجة / لتر", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 67)" },
+      { name: "بيتادين مس 10%", category: "مخازن حكومية", unit: "زجاجة / لتر", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 68)" },
+      { name: "كلورهيكسيدين محلول", category: "مخازن حكومية", unit: "زجاجة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 69)" },
+      { name: "ماء أكسجين", category: "مخازن حكومية", unit: "زجاجة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 70)" },
+      { name: "معقم أيدي كحولي", category: "مخازن حكومية", unit: "زجاجة / لتر", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 71)" },
+      { name: "مطهرات أسطح وأرضيات طبية", category: "مخازن حكومية", unit: "جالون", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 72)" },
+      { name: "قسطرة بولية فولي لاتكس/سيليكون", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 73)" },
+      { name: "كيس جمع بول عادي", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 74)" },
+      { name: "كيس جمع بول بمقياس", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 75)" },
+      { name: "قسطرة شفط", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 76)" },
+      { name: "أنبوبة تغذية أنفية معدية", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 77)" },
+      { name: "أنبوبة حنجرية", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 78)" },
+      { name: "ماسك أكسجين عادي", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 79)" },
+      { name: "ماسك نيبولايزر", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 80)" },
+      { name: "ماسك أكسجين ريزيرفوار", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 81)" },
+      { name: "وصلة أنف أكسجين كبار/أطفال", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 82)" },
+      { name: "ممر هوائي فموي", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 83)" },
+      { name: "كيس تنفس يدوي", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 84)" },
+      { name: "فلتر تنفس صناعي", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 85)" },
+      { name: "مشارط جراحية", category: "مخازن حكومية", unit: "علبة (100 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 86)" },
+      { name: "حامل مشرط جراحي", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 87)" },
+      { name: "درنقة جراحية ريديفاك / بنروز", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 88)" },
+      { name: "جبس طبي", category: "مخازن حكومية", unit: "لفة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 89)" },
+      { name: "رباط فايبر جلاس", category: "مخازن حكومية", unit: "لفة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 90)" },
+      { name: "بطانة تحت الجبس", category: "مخازن حكومية", unit: "لفة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 91)" },
+      { name: "حامل ذراع / رقبة طبية / دعامات مفاصل", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 92)" },
+      { name: "أنابيب سحب دم", category: "مخازن حكومية", unit: "باكت (100 أنبوبة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 93)" },
+      { name: "أنابيب سحب دم صوديوم سترات", category: "مخازن حكومية", unit: "باكت (100 أنبوبة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 94)" },
+      { name: "أنابيب سحب دم هيبارين", category: "مخازن حكومية", unit: "باكت (100 أنبوبة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 95)" },
+      { name: "أنابيب سحب دم جل/سيروم", category: "مخازن حكومية", unit: "باكت (100 أنبوبة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 96)" },
+      { name: "أنابيب سحب دم سادة", category: "مخازن حكومية", unit: "باكت (100 أنبوبة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 97)" },
+      { name: "إبر سحب دم وهولدر", category: "مخازن حكومية", unit: "علبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 98)" },
+      { name: "شرائط قياس السكر", category: "مخازن حكومية", unit: "علبة (50 شريط)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 99)" },
+      { name: "شكاكات سكر", category: "مخازن حكومية", unit: "علبة (100 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 100)" },
+      { name: "علب عينات", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 101)" },
+      { name: "خافض لسان خشبي", category: "مخازن حكومية", unit: "علبة (100 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 102)" },
+      { name: "جل سونار / جل رسم قلب", category: "مخازن حكومية", unit: "زجاجة / جالون", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 103)" },
+      { name: "ألكترودات رسم قلب", category: "مخازن حكومية", unit: "كيس (50 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 104)" },
+      { name: "أوراق طباعة رسم قلب / تخطيط", category: "مخازن حكومية", unit: "بكرة / باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 105)" },
+      { name: "أغطية ترمومتر", category: "مخازن حكومية", unit: "علبة (100 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 106)" },
+      { name: "قسطرة وريدية مركزية", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 107)" },
+      { name: "قسطرة شريانية", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 108)" },
+      { name: "مستشعر أكسجين كبار/أطفال", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 109)" },
+      { name: "أنبوب صدر مقاسات مختلفة", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 110)" },
+      { name: "جهاز تفريغ صدر", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 111)" },
+      { name: "كمامة تنفس صناعي", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 112)" },
+      { name: "وصلة جهاز تنفس صناعي", category: "مخازن حكومية", unit: "طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 113)" },
+      { name: "أنبوب حنجري مزدوج", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 114)" },
+      { name: "ماسك حنجري", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 115)" },
+      { name: "جهاز تدفئة مريض", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 116)" },
+      { name: "منظم أكسجين", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 117)" },
+      { name: "برطمان شفاط سوائل", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 118)" },
+      { name: "أنابيب شفاط سوائل", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 119)" },
+      { name: "بلاسترات صدمات كهربائية", category: "مخازن حكومية", unit: "زوج", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 120)" },
+      { name: "كف قياس ضغط دم كبار/أطفال", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 121)" },
+      { name: "إبر بزل قطني", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 122)" },
+      { name: "طقم تخدير فوق الجافية", category: "مخازن حكومية", unit: "طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 123)" },
+      { name: "حاقن محاليل آلي / سرنجة بومب", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 124)" },
+      { name: "مشبك سرة", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 125)" },
+      { name: "قسطرة سرة", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 126)" },
+      { name: "منظار مهبلي بلاستيك معقم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 127)" },
+      { name: "فوط صحية طبية بعد الولادة", category: "مخازن حكومية", unit: "باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 128)" },
+      { name: "حفاضات أطفال / كبار", category: "مخازن حكومية", unit: "باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 129)" },
+      { name: "مفارش سرير ضد التسرب", category: "مخازن حكومية", unit: "باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 130)" },
+      { name: "شريط قياس محيط رأس/طول الطفل", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 131)" },
+      { name: "نظارة حماية للعلاج الضوئي", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 132)" },
+      { name: "سرنجة تغذية أطفال", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 133)" },
+      { name: "أنبوبة تغذية معدية أطفال", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 134)" },
+      { name: "علب فحص مسحة عنق الرحم", category: "مخازن حكومية", unit: "طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 135)" },
+      { name: "فلتر غسيل كلوي", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 136)" },
+      { name: "خطوط دم غسيل كلوي", category: "مخازن حكومية", unit: "طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 137)" },
+      { name: "إبر فيستولا للغسيل الكلوي", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 138)" },
+      { name: "جالون محلول غسيل كلوي", category: "مخازن حكومية", unit: "جالون", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 139)" },
+      { name: "قسطرة غسيل كلوي مؤقتة/دائمة", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 140)" },
+      { name: "قسطرة حالب", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 141)" },
+      { name: "طقم منظار مسالك", category: "مخازن حكومية", unit: "طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 142)" },
+      { name: "جل مخدر موضعي للقساطر", category: "مخازن حكومية", unit: "أنبوبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 143)" },
+      { name: "أكياس تعقيم بالبخار/البلازما", category: "مخازن حكومية", unit: "رول", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 144)" },
+      { name: "مؤشرات تعقيم كيميائية وبيولوجية", category: "مخازن حكومية", unit: "باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 145)" },
+      { name: "شريط أوتوكلاف", category: "مخازن حكومية", unit: "بكرة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 146)" },
+      { name: "ملاءات وفرش عمليات معقمة", category: "مخازن حكومية", unit: "طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 147)" },
+      { name: "قلم كي جراحي", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 148)" },
+      { name: "لوح إرجاع كي جراحي", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 149)" },
+      { name: "شاش بطن عمليات", category: "مخازن حكومية", unit: "باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 150)" },
+      { name: "ماص نزيف جراحي", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 151)" },
+      { name: "منظار أسنان ومرايا فحص أحادية الاستخدام", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 152)" },
+      { name: "شاش وقطن رول للأسنان", category: "مخازن حكومية", unit: "علبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 153)" },
+      { name: "ماص لعاب للأسنان", category: "مخازن حكومية", unit: "كيس (100 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 154)" },
+      { name: "إبر بنج أسنان", category: "مخازن حكومية", unit: "علبة (100 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 155)" },
+      { name: "غسول عين وملح فسيولوجي", category: "مخازن حكومية", unit: "زجاجة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 156)" },
+      { name: "ضمادة عين معقمة", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 157)" },
+      { name: "حشو أنف", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 158)" },
+      { name: "أقماع مناظير أذن أحادية الاستخدام", category: "مخازن حكومية", unit: "علبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 159)" },
+      { name: "محاليل وريدية", category: "مخازن حكومية", unit: "زجاجة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 160)" },
+      { name: "ماء مقطر للحقن", category: "مخازن حكومية", unit: "أمبول / زجاجة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 161)" },
+      { name: "أساور تعريف المرضى", category: "مخازن حكومية", unit: "علبة (100 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 162)" },
+      { name: "ترمومتر زئبقي أو ديجيتال", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 163)" },
+      { name: "خافض لسان بلاستيك / أعواد قطن معقمة", category: "مخازن حكومية", unit: "علبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 164)" },
+      { name: "مفارش فحص ورقية", category: "مخازن حكومية", unit: "رول", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 165)" },
+      { name: "كحول جراحي / جل معقم بغطاء ضاغط", category: "مخازن حكومية", unit: "زجاجة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 166)" },
+      { name: "كمادات باردة وساخنة طبية", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 167)" },
+      { name: "صبغات أشعة مقطعية ورنين", category: "مخازن حكومية", unit: "زجاجة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 168)" },
+      { name: "سرنجة حاقن صبغة", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 169)" },
+      { name: "أغطية بروب سونار معقمة", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 170)" },
+      { name: "أفلام أشعة سينية / ديجيتال", category: "مخازن حكومية", unit: "علبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 171)" },
+      { name: "واقي رصاص للمريض / الفني", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 172)" },
+      { name: "حافظات أفلام ومشابك أشعة", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 173)" },
+      { name: "شرائح ومسامير عظام تيتانيوم/ستانلس", category: "مخازن حكومية", unit: "طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 174)" },
+      { name: "مسمار نخاعي", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 175)" },
+      { name: "مثبت خارجي للكسور", category: "مخازن حكومية", unit: "طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 176)" },
+      { name: "ضمادة كاحل / معصم / كوع مطاطية", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 177)" },
+      { name: "حزام فتق سري / أربي", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 178)" },
+      { name: "حزام تثبيت أضلاع / صدر", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 179)" },
+      { name: "شريط لاصق رياضي وعلاجي", category: "مخازن حكومية", unit: "بكرة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 180)" },
+      { name: "عكاز طبي / مشاية ألمنيوم", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 181)" },
+      { name: "قطب تحفيز كهربائي للعلاج الطبيعي", category: "مخازن حكومية", unit: "زوج", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 182)" },
+      { name: "عدسات داخل العين", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 183)" },
+      { name: "خيوط جراحية دقيقة للعيون", category: "مخازن حكومية", unit: "علبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 184)" },
+      { name: "محلول متوازن للعيون", category: "مخازن حكومية", unit: "زجاجة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 185)" },
+      { name: "أنابيب تهوية أذن", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 186)" },
+      { name: "أسفنجة جراحية للأنف والأذن", category: "مخازن حكومية", unit: "باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 187)" },
+      { name: "بلاسترات تثبيت أنف بعد الجراحة", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 188)" },
+      { name: "قسطرة قلبية تشخيصية / علاجية", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 189)" },
+      { name: "دعامة قلبية دوائية / معدنية", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 190)" },
+      { name: "سلك مرشد للقسطرة", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 191)" },
+      { name: "بالون توسيع شرايين", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 192)" },
+      { name: "صمام إدخال قسطرة", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 193)" },
+      { name: "مضخة نفخ بالون", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 194)" },
+      { name: "جوارب ضاغطة لمنع الجلطات", category: "مخازن حكومية", unit: "زوج", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 195)" },
+      { name: "تروكار منظار بطن", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 196)" },
+      { name: "كليبسات تيتانيوم للمناظير", category: "مخازن حكومية", unit: "خرطوشة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 197)" },
+      { name: "دباسة مناظير خطية", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 198)" },
+      { name: "كيس استخراج عينات منظار", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 199)" },
+      { name: "فرشاة تنظيف مناظير", category: "مخازن حكومية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكومية (كود 200)" },
+      { name: "أكياس دم مفردة / مزدوجة / ثلاثية", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 201)" },
+      { name: "شرائح ميكروسكوب زجاجية", category: "مخازن حكامية", unit: "علبة (50 شريحة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 202)" },
+      { name: "أغطية شرائح ميكروسكوب", category: "مخازن حكامية", unit: "علبة (100 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 203)" },
+      { name: "ماصات بلاستيك / تيبسات مايكروبيبت", category: "مخازن حكامية", unit: "كيس (1000 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 204)" },
+      { name: "أطباق بتري للزراعة البكتيرية", category: "مخازن حكامية", unit: "باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 205)" },
+      { name: "مسحات مزرعة معقمة مع وسط ناقل", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 206)" },
+      { name: "أنابيب طرد مركزي", category: "مخازن حكامية", unit: "باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 207)" },
+      { name: "كواشف فصائل الدم", category: "مخازن حكامية", unit: "طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 208)" },
+      { name: "شرائط تحليل بول", category: "مخازن حكامية", unit: "علبة (100 شريط)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 209)" },
+      { name: "كروت اختبار سريع (حمل، فيروسات، كوفيد، تروبونين)", category: "مخازن حكامية", unit: "علبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 210)" },
+      { name: "كريم سلفاديازين الفضة للحروق", category: "مخازن حكامية", unit: "أنبوبة / برطمان", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 211)" },
+      { name: "ضمادات حروق مبردة / هيدروجل", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 212)" },
+      { name: "شاش مشبع بالبارافين", category: "مخازن حكامية", unit: "علبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 213)" },
+      { name: "مشارط جلدية وأداة أخذ خزعة", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 214)" },
+      { name: "وعاء تبول / نونية مريض", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 215)" },
+      { name: "حوض قيء بلاستيك أحادي الاستخدام", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 216)" },
+      { name: "قشارة / ماكينة حلاقة طبية", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 217)" },
+      { name: "مناديل مبللة طبية للتنظيف", category: "مخازن حكامية", unit: "باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 218)" },
+      { name: "أغطية وسائد وملاءات سرير أحادية الاستخدام", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 219)" },
+      { name: "كيس ماء ساخن / بارد", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 220)" },
+      { name: "فرشاة تنظيف أيدي جراحية بالبيتادين أو الكلورهيكسيدين", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 221)" },
+      { name: "أربطة تعريف أنابيب ومحاليل", category: "مخازن حكامية", unit: "رول", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 222)" },
+      { name: "مقص تمريض / مقص إزالة غرز", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 223)" },
+      { name: "سرنجة ري وتنظيف أذن أو مثانة", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 224)" },
+      { name: "كمامة أطفال / رضع للنيبولايزر", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 225)" },
+      { name: "جهاز قياس تدفق الزفير", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 226)" },
+      { name: "قسطرة تصريف سائل نخاعي", category: "مخازن حكامية", unit: "طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 227)" },
+      { name: "صمام تحويل سائل نخاعي", category: "مخازن حكامية", unit: "طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 228)" },
+      { name: "شمع عظام جراحي", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 229)" },
+      { name: "رقعة جافية صناعية", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 230)" },
+      { name: "غراء جراحي نسيجي", category: "مخازن حكامية", unit: "أمبول / طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 231)" },
+      { name: "مسامير وأعمدة تثبيت فقرات", category: "مخازن حكامية", unit: "طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 232)" },
+      { name: "قفص بين فقري", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 233)" },
+      { name: "أسمنت عظام طبي", category: "مخازن حكامية", unit: "علبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 234)" },
+      { name: "صمام قلب صناعي ميكانيكي / حيوي", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 235)" },
+      { name: "رقع تامور / أوعية دموية", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 236)" },
+      { name: "موصلات قلب صناعي / أوكسجينيتور", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 237)" },
+      { name: "سلك منظم ضربات قلب مؤقت", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 238)" },
+      { name: "جهاز تنظيم ضربات قلب", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 239)" },
+      { name: "مشارط/أسلاك قطع عظمة القص", category: "مخازن حكامية", unit: "طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 240)" },
+      { name: "موسع أنسجة", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 241)" },
+      { name: "شبكة جراحية لترميم الفتق", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 242)" },
+      { name: "شبكة جراحية مزدوجة الوجه", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 243)" },
+      { name: "أربطة ضغط سيليكون للندبات", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 244)" },
+      { name: "جهاز علاج الجروح بالضغط السلبي", category: "مخازن حكامية", unit: "طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 245)" },
+      { name: "برطمان تجميع سوائل جهاز الضغط السلبي", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 246)" },
+      { name: "طقم فغرة معدة بالمنظار", category: "مخازن حكامية", unit: "طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 247)" },
+      { name: "كيس تغذية معوية", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 248)" },
+      { name: "وصلة مضخة تغذية", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 249)" },
+      { name: "قسطرة إخراج غازات / شرجية", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 250)" },
+      { name: "كيس فغرة قولونية / مئوية", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 251)" },
+      { name: "قاعدة كيس فغرة قولونية", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 252)" },
+      { name: "معجون وحلقات تثبيت أكياس الفغرة", category: "مخازن حكامية", unit: "أنبوبة / علبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 253)" },
+      { name: "كيس حقنة شرجية", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 254)" },
+      { name: "سلك توجيه أنبوب حنجري", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 255)" },
+      { name: "شفرات منظار حنجري أحادية الاستخدام", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 256)" },
+      { name: "دائرة تخدير مغلقة", category: "مخازن حكامية", unit: "طقم", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 257)" },
+      { name: "كيس تخدير / ريزيرفوار", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 258)" },
+      { name: "جهاز شفط مخاط / فم", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 259)" },
+      { name: "صودا لايم لامتصاص ثاني أكسيد الكربون", category: "مخازن حكامية", unit: "جالون / عبوة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 260)" },
+      { name: "وصلة قياس ثاني أكسيد الكربون", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 261)" },
+      { name: "مجس حرارة للمريض", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 262)" },
+      { name: "جبيرة عنق قابلة للتعديل", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 263)" },
+      { name: "جبائر هوائية / قابلة للتشكيل للكسور", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 264)" },
+      { name: "بطانية طوارئ حرارية", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 265)" },
+      { name: "تورنيكيت طوارئ للنزيف الحاد", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 266)" },
+      { name: "ضمادة ضغط طوارئ", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 267)" },
+      { name: "شاش مرقئ للنزيف الحاد", category: "مخازن حكامية", unit: "باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 268)" },
+      { name: "أكياس تقيؤ أحادية الاستخدام", category: "مخازن حكامية", unit: "رول / باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 269)" },
+      { name: "فوط تنظيف وتطهير أسطح", category: "مخازن حكامية", unit: "علبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 270)" },
+      { name: "محلول إنزيمي لتنظيف الآلات الجراحية", category: "مخازن حكامية", unit: "جالون", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 271)" },
+      { name: "محلول تعقيم بارد للآلات والمناظير", category: "مخازن حكامية", unit: "جالون", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 272)" },
+      { name: "مؤشر تعقيم بوي ديكل", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 273)" },
+      { name: "حاوية تجميع آلات جراحية ملوثة", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 274)" },
+      { name: "أغطية أحذية ضد الانزلاق", category: "مخازن حكامية", unit: "زوج", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 275)" },
+      { name: "قفازات فحص طويلة حتى الكوع", category: "مخازن حكامية", unit: "علبة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 276)" },
+      { name: "قلم ضوئي للفحص الطبي", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 277)" },
+      { name: "شريط قياس طول ومحيط", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 278)" },
+      { name: "ورق طباعة سونار حراري", category: "مخازن حكامية", unit: "رول", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 279)" },
+      { name: "سدادات أذن للفحص أو الراحة", category: "مخازن حكامية", unit: "زوج", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 280)" },
+      { name: "أكواب دواء بلاستيك مدرجة", category: "مخازن حكامية", unit: "باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 281)" },
+      { name: "ملاعق / قطارات دواء للأطفال", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 282)" },
+      { name: "حقنة إنسولين بأقلام / سنون قلم إنسولين", category: "مخازن حكامية", unit: "علبة (100 قطعة)", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 283)" },
+      { name: "علب حفظ حبوب الدواء", category: "مخازن حكامية", unit: "قطعة", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 284)" },
+      { name: "ملصقات تحذير طبي / حساسية", category: "مخازن حكامية", unit: "رول", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 285)" },
+      { name: "أغطية فحص قوالب الأسنان / التمريض", category: "مخازن حكامية", unit: "باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 286)" },
+      { name: "أغطية فحص قوالب الأسنان / التمريض", category: "مخازن حكامية", unit: "باكت", quantity: 0, minStock: 0, location: "", expiryDate: "", price: 0, description: "من نموذج 2 مخازن حكامية (كود 287)" },
+    ];
+    const imported = [];
+    catalog.forEach(cat => {
+      const item = this.addItem({
+        name: cat.name,
+        category: cat.category,
+        unit: cat.unit,
+        quantity: cat.quantity,
+        minStock: cat.minStock,
+        location: cat.location,
+        expiryDate: cat.expiryDate,
+        price: cat.price,
+        description: cat.description
+      });
+      imported.push(item);
+    });
+
+    AuditLog.log('import', 'item', 'all', `استيراد ${imported.length} صنف من نموذج 2 مخازن حكومية`);
+    return imported;
   }
 
   /**
@@ -341,9 +719,10 @@ class DataManager {
         name: name,
         category: 'عام',
         unit: unit,
-        quantity: 0,
-        minStock: 0,
+        supplier: 'مستورد من CSV',
         location: '',
+        minStock: 5,
+        quantity: 0,
         expiryDate: '',
         price: 0,
         description: 'مستورد من ملف CSV'
@@ -400,6 +779,27 @@ class DataManager {
       }, 0);
   }
 
+  /**
+   * Get total quantity removed (movement type 'out') for an item during the current month
+   * @param {string} itemId
+   * @returns {number}
+   */
+  getMonthlyOutAmount(itemId) {
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth();
+
+    return this.movements
+      .filter(m => m.itemId === itemId && m.type === 'out')
+      .reduce((sum, m) => {
+        const d = new Date(m.date);
+        if (d.getFullYear() === currentYear && d.getMonth() === currentMonth) {
+          return sum + (parseInt(m.quantity, 10) || 0);
+        }
+        return sum;
+      }, 0);
+  }
+
   /* --------------------- Movements --------------------- */
 
   getMovements() {
@@ -413,19 +813,73 @@ class DataManager {
       itemName: movementData.itemName,
       quantity: parseInt(movementData.quantity, 10) || 0,
       date: movementData.date || new Date().toISOString().split('T')[0],
-      reason: movementData.reason,
+      reason: movementData.reason, // رقم الإذن
+      writeOffNumber: movementData.writeOffNumber || '', // رقم الشطب
       user: movementData.user || 'المسؤول النظام'
     });
     this.movements.push(movement);
+    AuditLog.log('create', 'movement', movement.id, `حركة ${movement.type} للصنف ${movement.itemName} - الكمية: ${movement.quantity}`);
 
     return movement;
   }
 
+  /**
+   * @param {string} itemId
+   * @param {number} year
+   * @param {number} month (1-12)
+   * @returns {Array}
+   */
+  getMovementsByItemAndMonth(itemId, year, month) {
+    return this.movements.filter(m => {
+      if (m.itemId !== itemId) return false;
+      const d = new Date(m.date);
+      return d.getFullYear() === year && d.getMonth() + 1 === month;
+    });
+  }
+
+  /**
+   * Get monthly summary for an item
+   * @param {string} itemId
+   * @param {number} year
+   * @param {number} month (1-12)
+   * @returns {Object} {openingBalance, totalIn, totalOut, closingBalance, movements}
+   */
+  getMonthlySummary(itemId, year, month) {
+    const item = this.getItemById(itemId);
+    if (!item) return null;
+
+    const movements = this.getMovementsByItemAndMonth(itemId, year, month);
+
+    // Opening balance = item.quantity (stored as the opening balance for this month)
+    const openingBalance = parseInt(item.quantity, 10) || 0;
+
+    const totalIn = movements
+      .filter(m => m.type === 'in')
+      .reduce((sum, m) => sum + (parseInt(m.quantity, 10) || 0), 0);
+
+    const totalOut = movements
+      .filter(m => m.type === 'out')
+      .reduce((sum, m) => sum + (parseInt(m.quantity, 10) || 0), 0);
+
+    const closingBalance = openingBalance + totalIn - totalOut;
+
+    return {
+      item,
+      openingBalance,
+      totalIn,
+      totalOut,
+      closingBalance,
+      movements
+    };
+  }
+
   deleteMovement(id) {
+    const movement = this.movements.find(m => m.id === id);
     const deleted = Storage.delete(STORAGE_KEYS.movements, id);
     if (deleted) {
       this.movements = this.movements.filter(m => m.id !== id);
     }
+    AuditLog.log('delete', 'movement', id, `حذف حركة ${movement ? movement.type : ''} للصنف ${movement ? movement.itemName : id}`);
     return deleted;
   }
 
@@ -456,14 +910,42 @@ class DataManager {
       notes: stocktakeData.notes
     });
     this.stocktakes.push(stocktake);
+    AuditLog.log('create', 'stocktake', stocktake.id, `جرد للصنف ${stocktake.itemName} - الحالات: ${stocktake.status}`);
     return stocktake;
   }
 
   deleteStocktake(id) {
+    const st = this.stocktakes.find(s => s.id === id);
     const deleted = Storage.delete(STORAGE_KEYS.stocktakes, id);
     if (deleted) {
       this.stocktakes = this.stocktakes.filter(s => s.id !== id);
     }
+    AuditLog.log('delete', 'stocktake', id, `حذف سجل جرد للصنف ${st ? st.itemName : id}`);
+    return deleted;
+  }
+
+  /* --------------------- Invoices --------------------- */
+
+  getInvoices() {
+    return Storage.read(STORAGE_KEYS.invoices, []);
+  }
+
+  saveInvoice(invoiceData) {
+    const invoices = this.getInvoices();
+    const invoice = {
+      ...invoiceData,
+      id: 'INV-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substring(2, 5).toUpperCase(),
+      createdAt: new Date().toISOString()
+    };
+    invoices.push(invoice);
+    Storage.write(STORAGE_KEYS.invoices, invoices);
+    AuditLog.log('create', 'invoice', invoice.id, `حفظ إذن صرف/إذن مشتريات: ${invoice.invoiceNo || invoice.id}`);
+    return invoice;
+  }
+
+  deleteInvoice(id) {
+    const deleted = Storage.delete(STORAGE_KEYS.invoices, id);
+    AuditLog.log('delete', 'invoice', id, `حذف إذن: ${id}`);
     return deleted;
   }
 
@@ -473,6 +955,7 @@ class DataManager {
     Storage.write(STORAGE_KEYS.items, this.items);
     Storage.write(STORAGE_KEYS.movements, this.movements);
     Storage.write(STORAGE_KEYS.stocktakes, this.stocktakes);
+    Storage.write(STORAGE_KEYS.invoices, this.getInvoices());
   }
 
   reset() {
@@ -546,6 +1029,16 @@ class UIManager {
     return div.innerHTML;
   }
 
+  /**
+   * Remove parenthetical content like "(40 وحدة / 100 وحدة)" from display text
+   * @param {string} text
+   * @returns {string}
+   */
+  stripParentheses(text) {
+    if (!text) return text;
+    return text.replace(/\([^)]*\)/g, '').trim();
+  }
+
   getStatusBadge(status) {
     const map = {
       match: '<span class="badge badge-success">مطابق</span>',
@@ -577,14 +1070,17 @@ class UIManager {
 
   /* ----- Action Buttons ----- */
 
-  renderActionButtons(editHandler, deleteHandler, id, extraClass = '') {
+  renderActionButtons(editHandler, deleteHandler, id) {
     return `
       <div class="action-group">
-        <button class="btn btn-icon-only btn-outline ${extraClass}" onclick="${editHandler}('${id}')" title="تعديل">
-          ✏️
+        <button class="btn btn-icon-only btn-edit" onclick="${editHandler}('${id}')" title="تعديل" aria-label="تعديل">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path><path d="m15 5 4 4"></path></svg>
         </button>
-        <button class="btn btn-icon-only btn-danger ${extraClass}" onclick="${deleteHandler}('${id}')" title="حذف">
-          🗑️
+        <button class="btn btn-icon-only btn-delete" onclick="${deleteHandler}('${id}')" title="حذف" aria-label="حذف">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+        </button>
+        <button class="btn btn-icon-only btn-action" type="button" onclick="event.preventDefault(); window.location.href='item-details.html?id=${id}'" title="عرض" aria-label="عرض">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z"></path><path d="M1 4.633a5 5 0 0 1 10.286 0L10.286 15a5 5 0 0 1-10.286 0Z"></path></svg>
         </button>
       </div>
     `;
@@ -722,19 +1218,14 @@ class ItemsPageController {
     const items = this.dm.searchItems(this.searchQuery);
     const stats = this.dm.getItemStats();
 
-    // Update stat cards
-    this.updateStat('stat-total-items', stats.total);
-    this.updateStat('stat-low-stock', stats.lowStock);
-    this.updateStat('stat-total-qty', this.ui.formatNumber(stats.totalQuantity));
-    this.updateStat('stat-total-value', this.ui.formatCurrency(stats.totalValue));
-
     // Render table
     const columns = [
-      { label: 'رقم الصفحة' },
+      { label: 'رقم' },
       { label: 'اسم الصنف' },
       { label: 'الوحدة' },
       { label: 'رصيد بداية الشهر' },
-      { label: 'المضافة خلال الشهر' },
+      { label: 'الكميات المضافة' },
+      { label: 'الكميات المنصرفة' },
       { label: 'الرصيد الحالي' },
       { label: 'الإجراءات' }
     ];
@@ -744,16 +1235,18 @@ class ItemsPageController {
 
     const tbody = items.map((item, index) => {
       const isLowStock = item.quantity <= item.minStock;
-      const rowClass = isLowStock ? 'style="background: var(--danger-light);"' : '';
+      const rowClass = isLowStock ? 'class="low-stock"' : '';
       const monthlyAdded = dm.getMonthlyAddedAmount(item.id);
-      const itemTotal = item.quantity + monthlyAdded;
+      const monthlyOut = dm.getMonthlyOutAmount(item.id);
+      const itemTotal = item.quantity + monthlyAdded - monthlyOut;
       return `
         <tr ${rowClass}>
           <td><strong>${index + 1}</strong></td>
-          <td>${ui.escapeHtml(item.name)}</td>
-          <td>${ui.escapeHtml(item.unit)}</td>
+          <td class="col-name-tight">${ui.escapeHtml(ui.stripParentheses(item.name))}</td>
+          <td class="col-unit-tight">${ui.escapeHtml(item.unit)}</td>
           <td><strong>${ui.formatNumber(item.quantity)}</strong></td>
           <td>${ui.formatNumber(monthlyAdded)}</td>
+          <td>${ui.formatNumber(monthlyOut)}</td>
           <td>${ui.formatNumber(itemTotal)}</td>
           <td class="text-center">
             ${ui.renderActionButtons(
@@ -773,7 +1266,7 @@ class ItemsPageController {
           <thead>
             <tr>${columns.map(c => `<th>${c.label}</th>`).join('')}</tr>
           </thead>
-          <tbody>${tbody || `<tr><td colspan="7" class="empty-state"><div class="icon">📦</div><h3>لا توجد أصناف مطابقة</h3></td></tr>`}</tbody>
+          <tbody>${tbody || `<tr><td colspan="8" class="empty-state"><div class="icon">📦</div><h3>لا توجد أصناف مطابقة</h3></td></tr>`}</tbody>
         </table>
       `;
     }
@@ -800,15 +1293,16 @@ class ItemsPageController {
 
     this.currentEditId = id;
     const form = document.getElementById('item-form');
+    form.itemId.value = item.id;
     form.itemName.value = item.name;
-    form.itemCategory.value = item.category;
-    form.itemUnit.value = item.unit;
-    form.itemQuantity.value = item.quantity;
-    form.itemMinStock.value = item.minStock;
-    form.itemLocation.value = item.location;
-    form.itemExpiry.value = item.expiryDate;
-    form.itemPrice.value = item.price;
-    form.itemDescription.value = item.description;
+    form.itemCategory.value = item.category || 'عام';
+    form.itemUnit.value = item.unit || 'قطعة';
+    form.itemSupplier.value = item.supplier || '';
+    form.itemLocation.value = item.location || '';
+    form.itemPrice.value = item.price || 0;
+    form.itemMinStock.value = item.minStock || 0;
+    form.itemOpeningQty.value = item.quantity || 0;
+    form.itemExpiryDate.value = item.expiryDate || '';
 
     this.ui.clearFormErrors('item-form');
     document.getElementById('modal-item-title').textContent = 'تعديل الصنف';
@@ -833,16 +1327,12 @@ class ItemsPageController {
     this.ui.clearFormErrors('item-form');
     let isValid = true;
 
+    if (!values.itemId) {
+      this.ui.showFormError('itemId', 'رقم الصفحة مطلوب');
+      isValid = false;
+    }
     if (!values.itemName) {
       this.ui.showFormError('itemName', 'اسم الصنف مطلوب');
-      isValid = false;
-    }
-    if (!values.itemCategory) {
-      this.ui.showFormError('itemCategory', 'التصنيف مطلوب');
-      isValid = false;
-    }
-    if (!values.itemQuantity || parseInt(values.itemQuantity, 10) < 0) {
-      this.ui.showFormError('itemQuantity', 'الكمية يجب أن تكون رقمًا صحيحًا');
       isValid = false;
     }
 
@@ -850,14 +1340,15 @@ class ItemsPageController {
 
     const itemData = {
       name: values.itemName,
-      category: values.itemCategory,
-      unit: values.itemUnit || 'قطعة',
-      quantity: values.itemQuantity,
-      minStock: values.itemMinStock || 0,
+      category: values.itemCategory || 'عام',
+      unit: values.itemUnit || 'قطبة',
+      supplier: values.itemSupplier || '',
       location: values.itemLocation || '',
-      expiryDate: values.itemExpiry || '',
-      price: values.itemPrice || 0,
-      description: values.itemDescription || ''
+      minStock: parseInt(values.itemMinStock) || 0,
+      quantity: parseInt(values.itemOpeningQty) || 0,
+      expiryDate: values.itemExpiryDate || '',
+      price: parseFloat(values.itemPrice) || 0,
+      description: ''
     };
 
     let result;
@@ -1137,8 +1628,7 @@ class MovementsPageController {
 
     let result;
     if (this.currentEditId) {
-      result = this.dm.updateItem(this.currentEditId, { ...item }); // placeholder - movements use separate storage
-      // For simplicity in MVP, delete and recreate
+      // For simplicity in MVP, delete and recreate the movement
       this.dm.deleteMovement(this.currentEditId);
       result = this.dm.addMovement(movementData);
       this.ui.showToast(result ? 'تم تعديل الحركة بنجاح' : 'فشل تعديل الحركة', result ? 'success' : 'danger');
@@ -1535,3 +2025,299 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Export for module-based usage (future Firebase/ESM migration)
 window.MedicalInventory = { DataManager, UIManager, Storage };
+
+// ============================================================================
+// Audit Log - tracks every CRUD action for compliance & traceability
+// ============================================================================
+class AuditLog {
+  static KEY = 'med_inv_audit_log';
+
+  static log(action, entity, entityId, details = '') {
+    try {
+      const logs = JSON.parse(localStorage.getItem(this.KEY) || '[]');
+      const entry = {
+        id: 'AUD-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substring(2, 5).toUpperCase(),
+        action, // create | update | delete | import | export | stocktake
+        entity, // item | movement | stocktake | settings
+        entityId,
+        details,
+        timestamp: new Date().toISOString(),
+        user: (window.Auth && window.Auth.getCurrentUser ? window.Auth.getCurrentUser() : null) || { name: 'النظام', role: 'system' }
+      };
+      logs.unshift(entry);
+      // Keep last 1000 entries
+      if (logs.length > 1000) logs.length = 1000;
+      localStorage.setItem(this.KEY, JSON.stringify(logs));
+      return entry;
+    } catch (e) {
+      console.error('AuditLog write error:', e);
+    }
+  }
+
+  static getLogs(limit = 100) {
+    try {
+      const logs = JSON.parse(localStorage.getItem(this.KEY) || '[]');
+      return logs.slice(0, limit);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  static clear() {
+    localStorage.removeItem(this.KEY);
+  }
+}
+
+// ============================================================================
+// DataManager extensions - expiry, master data, backup/restore
+// ============================================================================
+DataManager.prototype.getExpiringItems = function (days = 30) {
+  const now = new Date();
+  const cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+  return this.items.filter(item => {
+    if (!item.expiryDate) return false;
+    const exp = new Date(item.expiryDate);
+    return exp >= now && exp <= cutoff;
+  });
+};
+
+DataManager.prototype.getExpiredItems = function () {
+  const now = new Date();
+  return this.items.filter(item => {
+    if (!item.expiryDate) return false;
+    return new Date(item.expiryDate) < now;
+  });
+};
+
+DataManager.prototype.getCategories = function () {
+  const cats = new Set();
+  this.items.forEach(i => { if (i.category) cats.add(i.category); });
+  // Add common categories for management
+  const defaultCategories = ['عام', 'وقاية شخصية', 'مخازن حكومية', 'جروح وحروق', 'تنظيف وتعقيم', 'مستهلكات طبية', 'أدوية', 'مواد بديلة', 'إجراءات طبية', 'معدات تشخيصية', 'مواد تشغيلية', 'مستلزمات بيطرية'];
+  defaultCategories.forEach(c => { if (!cats.has(c)) cats.add(c); });
+  return Array.from(cats).sort();
+};
+
+DataManager.prototype.getUnits = function () {
+  const units = new Set();
+  this.items.forEach(i => { if (i.unit) units.add(i.unit); });
+  // Add common units for management
+  const defaultUnits = ['قطعة', 'علبة', 'زجاجة', 'باكت', 'لفة', 'عقد', 'قطع', 'جالون', 'رول', 'كيس', 'قلم', 'طقم', 'قرينة', 'ملعقة', 'وحدة'];
+  defaultUnits.forEach(u => { if (!units.has(u)) units.add(u); });
+  return Array.from(units).sort();
+};
+
+DataManager.prototype.getLocations = function () {
+  const locs = new Set();
+  this.items.forEach(i => { if (i.location) locs.add(i.location); });
+  // Add common locations
+  const defaultLocations = ['الرف أ - الطابق الأرضي', 'الرف ب - الطابق الأرضي', 'الرف ج - الطابق الأول', 'الرف د - الطابق الثاني', 'المخزن المتنقل', 'صندوق حفظ', 'خزانة حفظ'];
+  defaultLocations.forEach(l => { if (!locs.has(l)) locs.add(l); });
+  return Array.from(locs).sort();
+};
+
+DataManager.prototype.getSuppliers = function () {
+  const suppliers = new Set();
+  this.items.forEach(i => { if (i.supplier) suppliers.add(i.supplier); });
+  // Add common supplier names for management
+  const defaultSuppliers = ['منظمة الصحة العامة', 'وزارة الصحة', 'مركز الدواء المركزي', 'شركة أدوية محلية', 'موردين دوليين'];
+  defaultSuppliers.forEach(s => { if (!suppliers.has(s)) suppliers.add(s); });
+  return Array.from(suppliers).sort();
+};
+
+DataManager.prototype.exportAllData = function () {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    hospital: this.settings.hospitalName,
+    ministry: this.settings.ministry,
+    items: this.items,
+    movements: this.movements,
+    stocktakes: this.stocktakes,
+    settings: this.settings,
+    auditLog: JSON.parse(localStorage.getItem(AuditLog.KEY) || '[]')
+  };
+  AuditLog.log('export', 'settings', 'all', 'نسخة احتياطية كاملة من جميع البيانات');
+  return payload;
+};
+
+DataManager.prototype.importAllData = function (data, options = { replace: false }) {
+  if (!data) throw new Error('لا توجد بيانات للاستيراد');
+  if (options.replace !== false) {
+    this.items = data.items || [];
+    this.movements = data.movements || [];
+    this.stocktakes = data.stocktakes || [];
+    this.settings = data.settings || this.settings;
+    if (data.auditLog) {
+      try { localStorage.setItem(AuditLog.KEY, JSON.stringify(data.auditLog)); } catch (e) {}
+    }
+    Storage.write(STORAGE_KEYS.items, this.items);
+    Storage.write(STORAGE_KEYS.movements, this.movements);
+    Storage.write(STORAGE_KEYS.stocktakes, this.stocktakes);
+    Storage.write(STORAGE_KEYS.settings, this.settings);
+  } else {
+    // Merge mode
+    const byId = (arr, incoming) => {
+      const map = new Map(arr.map(x => [x.id, x]));
+      incoming.forEach(x => map.set(x.id, x));
+      return Array.from(map.values());
+    };
+    this.items = byId(this.items, data.items || []);
+    this.movements = byId(this.movements, data.movements || []);
+    this.stocktakes = byId(this.stocktakes, data.stocktakes || []);
+    Storage.write(STORAGE_KEYS.items, this.items);
+    Storage.write(STORAGE_KEYS.movements, this.movements);
+    Storage.write(STORAGE_KEYS.stocktakes, this.stocktakes);
+  }
+  AuditLog.log('import', 'settings', 'all', options.replace ? 'استبدال كامل للبيانات' : 'دمج البيانات المستوردة');
+  return true;
+};
+
+// ============================================================================
+// UIManager extensions - expiry badge, audit log rendering
+// ============================================================================
+UIManager.prototype.formatExpiryBadge = function (dateString) {
+  if (!dateString) return '<span class="badge badge-secondary">بدون انتهاء</span>';
+  const exp = new Date(dateString);
+  const now = new Date();
+  const diffDays = Math.ceil((exp - now) / (1000 * 60 * 60 * 24));
+  if (diffDays < 0) return `<span class="badge badge-expiry-expired">منتهي الصلاحية (منذ ${Math.abs(diffDays)} يوم)</span>`;
+  if (diffDays <= 30) return `<span class="badge badge-expiry-soon">ينتهي خلال ${diffDays} يوم</span>`;
+  if (diffDays <= 90) return `<span class="badge badge-expiry-ok">صالحة حتى ${diffDays} يوم</span>`;
+  return `<span class="badge badge-expiry-ok">صالحة</span>`;
+};
+
+UIManager.prototype.renderAuditLog = function (containerId, limit = 50) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const logs = AuditLog.getLogs(limit);
+  const ui = this;
+  const rows = logs.map(log => {
+    const actionClass = 'audit-action-' + (log.action || 'info');
+    const userName = (log.user && log.user.name) ? log.user.name : 'النظام';
+    const date = log.timestamp ? ui.formatDate(log.timestamp) : '-';
+    return `
+      <tr>
+        <td>${ui.escapeHtml(log.action)}</td>
+        <td><span class="audit-action-badge ${actionClass}">${ui.escapeHtml(log.action)}</span></td>
+        <td>${ui.escapeHtml(log.entity)}</td>
+        <td>${ui.escapeHtml(log.entityId)}</td>
+        <td>${ui.escapeHtml(log.details)}</td>
+        <td>${ui.escapeHtml(userName)}</td>
+        <td>${date}</td>
+      </tr>
+    `;
+  }).join('');
+  container.innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>الإجراء</th>
+          <th>النوع</th>
+          <th>الكائن</th>
+          <th>المعرف</th>
+          <th>التفاصيل</th>
+          <th>المستخدم</th>
+          <th>التاريخ</th>
+        </tr>
+      </thead>
+      <tbody>${rows || `<tr><td colspan="7" class="empty-state"><div class="icon">📭</div><h3>لا توجد سجلات تدقيق</h3></td></tr>`}</tbody>
+    </table>
+  `;
+};
+
+// ============================================================================
+// Global initialization for new features (backup/restore UI + audit log)
+// ============================================================================
+(function initEnhancements() {
+  document.addEventListener('DOMContentLoaded', () => {
+    // Only run on pages that have the main app.js controller block
+    if (!window.itemsController && !window.movementsController && !window.reportsController && !window.stocktakeController) return;
+
+    const dm = window.itemsController ? window.itemsController.dm :
+               window.movementsController ? window.movementsController.dm :
+               window.reportsController ? window.reportsController.dm :
+               window.stocktakeController.dm;
+    const ui = window.itemsController ? window.itemsController.ui :
+               window.movementsController ? window.movementsController.ui :
+               window.reportsController ? window.reportsController.ui :
+               window.stocktakeController.ui;
+
+    // Expiry alert banner on dashboard / items page
+    function renderExpiryAlert() {
+      const expired = dm.getExpiredItems();
+      const expiring = dm.getExpiringItems(30);
+      const banner = document.getElementById('expiry-alert-banner');
+      if (!banner) return;
+      if (expired.length === 0 && expiring.length === 0) {
+        banner.style.display = 'none';
+        return;
+      }
+      banner.style.display = 'block';
+      let html = '';
+      if (expired.length > 0) {
+        html += `<div class="alert alert-danger"><strong>⚠ ${expired.length} صنف منتهي الصلاحية:</strong> ${expired.slice(0,5).map(i=>i.name).join('، ')}${expired.length>5?' و '+ (expired.length-5) +' أخرى':''}</div>`;
+      }
+      if (expiring.length > 0) {
+        html += `<div class="alert alert-warning"><strong>⏰ ${expiring.length} صنف ينتهي خلال 30 يوماً:</strong> ${expiring.slice(0,5).map(i=>i.name).join('، ')}${expiring.length>5?' و '+ (expiring.length-5) +' أخرى':''}</div>`;
+      }
+      banner.innerHTML = html;
+    }
+
+    // Backup / Restore handlers
+    const btnExport = document.getElementById('btn-export-backup');
+    const btnImportFile = document.getElementById('btn-import-backup-file');
+    const backupFileInput = document.getElementById('backup-file-input');
+
+    if (btnExport) {
+      btnExport.addEventListener('click', () => {
+        try {
+          const data = dm.exportAllData();
+          const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `نسخة_احتياطية_المخزون_${new Date().toISOString().split('T')[0]}.json`;
+          link.click();
+          URL.revokeObjectURL(url);
+          ui.showToast('تم تحميل النسخة الاحتياطية بنجاح', 'success');
+        } catch (e) {
+          ui.showToast('فشل التصدير: ' + e.message, 'danger');
+        }
+      });
+    }
+
+    if (backupFileInput) {
+      backupFileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            dm.importAllData(data, { replace: true });
+            ui.showToast('تم استعادة النسخة الاحتياطية بنجاح', 'success');
+            if (window.itemsController) window.itemsController.render();
+            if (window.movementsController) window.movementsController.render();
+            if (window.reportsController) window.reportsController.render();
+            if (window.stocktakeController) window.stocktakeController.render();
+            renderExpiryAlert();
+          } catch (err) {
+            ui.showToast('فشل الاستيراد: ' + err.message, 'danger');
+          }
+        };
+        reader.readAsText(file, 'UTF-8');
+      });
+    }
+
+    if (btnImportFile) {
+      btnImportFile.addEventListener('click', () => {
+        if (backupFileInput) backupFileInput.click();
+      });
+    }
+
+    // Render expiry alert if banner exists
+    renderExpiryAlert();
+  });
+})();
+
+

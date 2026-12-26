@@ -59,7 +59,7 @@
         <span class="icon">📊</span> تقرير المستلزمات
       </li>
       <li class="sidebar-item" onclick="navigateTo('page5.html')">
-        <span class="icon">🧮</span> الجرد الجرد
+        <span class="icon">🧮</span> الجرد
       </li>
     </ul>
     <div class="sidebar-footer">
@@ -80,12 +80,30 @@
     </div>
   </section>
 
+  <!-- Expiry Alert Banner -->
+  <div id="expiry-alert-banner" style="display:none; padding:1rem; margin:1.5rem 0; border-radius:var(--radius); background:var(--warning-light); border:1px solid var(--warning-color); color:#85640d;"></div>
+
+  <!-- Backup & Restore Card -->
+  <section class="glass-card" style="padding:2rem; margin:3rem auto; max-width:var(--max-width);">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+      <div>
+        <h2 style="color:var(--primary-color); margin:0 0 0.5rem; font-size:1.5rem;">💾 إدارة البيانات والنسخ الاحتياطي</h2>
+        <p style="color:var(--text-secondary); margin:0;">تصدير نسخة احتياطية كاملة من جميع بيانات المخزون (الأصناف، الحركات، الجرد، الإعدادات، وسجل التدقيق) أو استعادة نسخة سابقة.</p>
+      </div>
+      <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+        <button class="btn btn-primary" id="btn-export-backup">📤 تصدير نسخة احتياطية</button>
+        <button class="btn btn-outline" id="btn-import-backup-file">📥 استعادة نسخة احتياطية</button>
+        <input type="file" id="backup-file-input" accept=".json" style="display:none;">
+      </div>
+    </div>
+  </section>
+
   <!-- Services Section -->
   <section class="services-section" id="services">
     <div class="container">
       <div class="section-header">
         <h2>خدمات النظام</h2>
-        <p>اختر الخدمة التي ترغب في accessingها من القائمة أدناه</p>
+        <p>اختر الخدمة التي ترغب في الوصول إليها من القائمة أدناه</p>
       </div>
       <div class="services-grid">
         <div class="service-card">
@@ -109,7 +127,7 @@
         <div class="service-card">
           <div class="service-icon">📊</div>
           <h3>تقرير المستلزمات</h3>
-          <p>عرض تقرير شامل عن جميع الأصناف، قيمتها الإجمالية، والأصناف التي需要 إعادة طلب.</p>
+          <p>عرض تقرير شامل عن جميع الأصناف، قيمتها الإجمالية، والأصناف التي تحتاج إلى إعادة طلب.</p>
           <a href="page4.html" class="service-link">دخول الخدمة<span>→</span></a>
         </div>
         <div class="service-card">
@@ -128,13 +146,13 @@
       <div class="about-grid">
         <div class="about-content">
           <h2>عن نظام إدارة المخزون</h2>
-          <p>تم تصميم هذا النظام خصيصًا لتلبية احتياجات مستشفى أجا النموذجي under إشراف وزارة الصحة والسكان، بهدف تنظيم وتتبع جميع المستلزمات الطبية بكفاءة عالية.</p>
+          <p>تم تصميم هذا النظام خصيصًا لتلبية احتياجات مستشفى أجا النموذجي تحت إشراف وزارة الصحة والسكان، بهدف تنظيم وتتبع جميع المستلزمات الطبية بكفاءة عالية.</p>
           <p>يوفر النظام واجهة سهلة الاستخدام ومتجاوبة مع جميع شاشات الأجهزة، مع إمكانية التطوير مستقبلًا لإضافة نظام تسجيل الدخول، قاعدة بيانات Firebase، وتحويل التطبيق إلى تطبيق سطح مكتب باستخدام Electron.</p>
           <ul class="about-features">
             <li><span class="check">✓</span> واجهة عربية كاملة مع دعم الاتجاه من اليمين لليسار (RTL)</li>
             <li><span class="check">✓</span> تصميم متجاوب يعمل على جميع أجهزة السطح والجوال</li>
             <li><span class="check">✓</span> إدارة شاملة للأصناف مع البحث والفلترة</li>
-            <li><span class="check">✓</span> تتبع حركات الدخول والخروج בזמן حقيقي</li>
+            <li><span class="check">✓</span> تتبع حركات الدخول والخروج في الوقت الحقيقي</li>
             <li><span class="check">✓</span> تقارير قابلة للتصدير والاستعراض</li>
             <li><span class="check">✓</span> هيكل كودي منظم يسهل توسعه وصيانته</li>
           </ul>
@@ -317,6 +335,72 @@
       errorDiv.textContent = message;
       input.parentElement.appendChild(errorDiv);
     }
+  </script>
+
+  <script src="js/app.js"></script>
+  <script>
+    /* ---------- Dashboard Backup / Restore (index.html) ---------- */
+    (function () {
+      const btnExport = document.getElementById('btn-export-backup');
+      const btnImport = document.getElementById('btn-import-backup-file');
+      const fileInput = document.getElementById('backup-file-input');
+
+      function readAllData() {
+        return {
+          exportedAt: new Date().toISOString(),
+          items: JSON.parse(localStorage.getItem('med_inv_items') || '[]'),
+          movements: JSON.parse(localStorage.getItem('med_inv_movements') || '[]'),
+          stocktakes: JSON.parse(localStorage.getItem('med_inv_stocktakes') || '[]'),
+          settings: JSON.parse(localStorage.getItem('med_inv_settings') || '{}'),
+          auditLog: JSON.parse(localStorage.getItem('med_inv_audit_log') || '[]')
+        };
+      }
+
+      if (btnExport) {
+        btnExport.addEventListener('click', () => {
+          try {
+            const data = readAllData();
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'نسخة_احتياطية_المخزون_' + new Date().toISOString().split('T')[0] + '.json';
+            link.click();
+            URL.revokeObjectURL(url);
+          } catch (e) {
+            alert('فشل التصدير: ' + e.message);
+          }
+        });
+      }
+
+      if (fileInput) {
+        fileInput.addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            try {
+              const data = JSON.parse(ev.target.result);
+              localStorage.setItem('med_inv_items', JSON.stringify(data.items || []));
+              localStorage.setItem('med_inv_movements', JSON.stringify(data.movements || []));
+              localStorage.setItem('med_inv_stocktakes', JSON.stringify(data.stocktakes || []));
+              localStorage.setItem('med_inv_settings', JSON.stringify(data.settings || {}));
+              if (data.auditLog) localStorage.setItem('med_inv_audit_log', JSON.stringify(data.auditLog));
+              alert('تم استعادة النسخة الاحتياطية بنجاح. يرجى إعادة تحميل الصفحة.');
+            } catch (err) {
+              alert('فشل الاستيراد: ' + err.message);
+            }
+          };
+          reader.readAsText(file, 'UTF-8');
+        });
+      }
+
+      if (btnImport) {
+        btnImport.addEventListener('click', () => {
+          if (fileInput) fileInput.click();
+        });
+      }
+    })();
   </script>
 
 </body>
