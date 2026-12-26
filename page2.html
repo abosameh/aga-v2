@@ -21,6 +21,7 @@
       display: flex;
       gap: 10px;
       justify-content: flex-end;
+      flex-wrap: wrap;
     }
 
     .print-toolbar button {
@@ -55,10 +56,9 @@
     }
 
     .header-right,
-    .header-left {
-      width: 34%;
-      font-size: 15px;
-      line-height: 2;
+    .header-left,
+    .header-center {
+      width: 33%;
     }
 
     .header-left {
@@ -66,22 +66,18 @@
       direction: rtl;
     }
 
-    .header-center {
-      width: 32%;
-      text-align: center;
-      padding-top: 12px;
-    }
-
     .header-center h1 {
       margin: 0;
       font-size: 28px;
       font-weight: bold;
+      text-align: center;
     }
 
     .form-title-badge {
       font-weight: bold;
       font-size: 16px;
       margin-bottom: 6px;
+      text-align: center;
     }
 
     .line-input {
@@ -100,7 +96,7 @@
       width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
-      font-size: 14px;
+      font-size: 13px;
       margin-top: 10px;
     }
 
@@ -113,8 +109,7 @@
     }
 
     .issue-table thead th {
-      background: var(--primary-color);
-      color: #fff;
+      background: #f5f5f5;
       font-weight: bold;
       height: 46px;
       border-top: 2px solid #000;
@@ -233,9 +228,7 @@
       <li><a href="page5.html">الجرد</a></li>
     </ul>
     <div class="navbar-actions">
-      <button class="btn-icon" title="القائمة">
-        ☰
-      </button>
+      <button class="btn-icon" title="القائمة">☰</button>
       <button class="mobile-menu-toggle" id="mobile-menu-toggle">
         <span></span><span></span><span></span>
       </button>
@@ -277,12 +270,28 @@
         </div>
       </div>
 
+      <!-- Saved Movements Table (Prominent at top) -->
+      <div class="card" style="margin-bottom:2rem;">
+        <div class="card-header">
+          <span class="card-title">سجل حركات الإدخال المسجلة</span>
+          <div class="search-box" style="max-width:300px;">
+            <input type="text" id="movement-search" placeholder="البحث باسم الصنف أو رقم الاذن...">
+            <span class="search-icon">🔍</span>
+          </div>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <div class="table-container">
+            <div id="movements-table-body"></div>
+          </div>
+        </div>
+      </div>
+
       <!-- Issue Voucher Form (from 1.html) -->
       <div class="print-toolbar">
         <button onclick="addIssueRow()">إضافة صف</button>
+        <button onclick="saveIssueForm()">حفظ الأصناف (حركات)</button>
         <button onclick="saveInvoice()">💾 حفظ الإذن</button>
         <button onclick="addItemsToList()">➕ إضافة الأصناف لقائمة الأصناف</button>
-        <button onclick="saveIssueForm()">حفظ الأصناف (حركات)</button>
         <button onclick="window.print()">طباعة إذن الصرف</button>
       </div>
 
@@ -327,6 +336,8 @@
               <th class="col-code">رقم<br>الصفحة</th>
               <th class="col-name">اسم الصنف</th>
               <th class="col-unit">الوحدة</th>
+              <th class="col-qty">الكمية<br>المطلوبة</th>
+              <th class="col-qty">الكمية<br>المصرح بها</th>
               <th class="col-qty">الكمية<br>المنصرفة</th>
               <th class="col-status">حالة الصنف</th>
               <th class="col-price">سعر الوحدة</th>
@@ -497,6 +508,8 @@
         "col-name",
         "col-unit",
         "col-qty",
+        "col-qty",
+        "col-qty",
         "col-status",
         "col-price",
         "col-value",
@@ -531,13 +544,11 @@
           const row = this.closest("tr");
           if (!row) return;
 
-          // Fill unit cell (index 2 in classes)
           const unitCell = row.children[2];
           if (item && unitCell) {
             unitCell.textContent = item.unit || "";
           }
 
-          // Fill code cell (index 0) with sequential number like in page 1
           const codeCell = row.children[0];
           if (item && codeCell) {
             const itemIndex = items.findIndex(it => it.id === item.id);
@@ -577,16 +588,7 @@
 
       rows.forEach(row => {
         const select = row.querySelector('.issue-item-select');
-        const qtyCell = row.children[5]; // الكمية المنصرفة (العمود السادس،index 5)
-
-        console.log('Row check:', {
-          childrenCount: row.children.length,
-          hasSelect: !!select,
-          selectValue: select ? select.value : null,
-          qtyCellTag: qtyCell ? qtyCell.tagName : null,
-          qtyCellClass: qtyCell ? qtyCell.className : null,
-          qtyText: qtyCell ? qtyCell.textContent : null
-        });
+        const qtyCell = row.querySelector('.col-qty:last-child'); // الكمية المنصرفة (آخر عمود كمية)
 
         if (!select || !select.value) {
           skipped++;
@@ -594,8 +596,6 @@
         }
 
         const quantity = parseInt(qtyCell ? qtyCell.textContent.trim() : '0', 10) || 0;
-        console.log('Quantity parsed:', quantity, 'from text:', qtyCell ? qtyCell.textContent : 'null');
-
         if (quantity <= 0) {
           skipped++;
           return;
@@ -650,13 +650,13 @@
       const storeValue = storeSelect ? storeSelect.value : '';
 
       const permisoInput = document.querySelector('.header-left .line-input.short');
-      const dateInput = document.querySelector('.header-right .line-input.short');
+      const dateInput = document.querySelector('.header-right input[type="text"]');
       const studentInput = document.querySelector('.header-right .line-input:not(.short)');
       const sndInput = document.querySelector('.header-left .line-input:not(.short)');
       const shatbInput = document.querySelector('.header-center .line-input');
 
       const permisoNo = permisoInput ? permisoInput.textContent.trim() : '';
-      const reqDate = dateInput ? dateInput.textContent.trim() : '';
+      const reqDate = dateInput ? dateInput.value.trim() : '';
       const studentName = studentInput ? studentInput.textContent.trim() : '';
       const sndNo = sndInput ? sndInput.textContent.trim() : '';
       const shatbNo = shatbInput ? shatbInput.textContent.trim() : '';
@@ -666,7 +666,7 @@
       let validCount = 0;
       rows.forEach(row => {
         const select = row.querySelector('.issue-item-select');
-        const qtyCell = row.querySelector('.col-qty');
+        const qtyCell = row.querySelector('.col-qty:last-child');
         const priceCell = row.querySelector('.col-price');
         const unitCell = row.children[2];
 
@@ -736,7 +736,7 @@
       const itemsToAdd = [];
       rows.forEach(row => {
         const select = row.querySelector('.issue-item-select');
-        const qtyCell = row.querySelector('.col-qty');
+        const qtyCell = row.querySelector('.col-qty:last-child');
         const priceCell = row.querySelector('.col-price');
         const unitCell = row.children[2];
 
