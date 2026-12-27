@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لوحة تحكم المسؤول — نظام مخزن المستلزمات الطبية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Cairo', sans-serif; background: #f8fafc; color: #1e293b; direction: rtl; }
+.topbar {
+  background: #0d47a1; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between;
+  align-items: center; flex-wrap: wrap; gap: 12px;
+}
+.topbar h2 { font-size: 1.2rem; }
+.topbar .user-info { font-size: .9rem; opacity: .95; }
+.topbar a, .topbar button {
+  color: #bbdefb; text-decoration: none; font-family: inherit; font-size: 13px; font-weight: 700;
+  background: none; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; padding: 6px 12px; cursor: pointer; margin-inline: 4px;
+}
+.topbar a:hover, .topbar button:hover { background: rgba(255,255,255,.12); }
+.container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+.card { background: #fff; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,.06); padding: 20px; margin-bottom: 20px; }
+.card h3 { color: #0d47a1; font-size: 1.05rem; border-bottom: 2px solid #e8f0fe; padding-bottom: 8px; margin-bottom: 14px; }
+.grid-2 { display: grid; grid-template-columns: 320px 1fr; gap: 24px; }
+@media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+.form-group { margin-bottom: 12px; }
+.form-group label { display: block; margin-bottom: 5px; font-weight: 700; font-size: 13px; color: #334155; }
+.form-group input, .form-group select {
+  width: 100%; padding: 9px 12px; border: 1px solid #c4c7c5; border-radius: 8px; font-size: 13px; font-family: inherit;
+}
+.form-group input:focus, .form-group select:focus { outline: none; border-color: #1565c0; box-shadow: 0 0 0 3px rgba(21,101,192,.12); }
+.form-group .value {
+  width: 100%; padding: 9px 12px; border: 1px solid #c4c7c5; border-radius: 8px; font-size: 13px;
+  background: #f8fafc; min-height: 38px; word-break: break-all;
+}
+.btn {
+  padding: 8px 16px; border: none; border-radius: 8px; background: #1565c0; color: #fff; font-weight: 800;
+  font-size: 13px; cursor: pointer; font-family: inherit;
+}
+.btn:hover { background: #0d47a1; }
+.btn:disabled { opacity: .6; cursor: wait; }
+.btn-secondary { background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; }
+.btn-secondary:hover { background: #e2e8f0; }
+.btn-danger { background: #d32f2f; }
+.btn-danger:hover { background: #b71c1c; }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+.user-list { list-style: none; }
+.user-list li {
+  padding: 10px 12px; border-bottom: 1px solid #eef2f5; cursor: pointer;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.user-list li:hover { background: #e8f0fe; }
+.user-list li.selected { background: #bbdefb; font-weight: 700; }
+.user-list li.static { cursor: default; }
+.user-name { font-weight: 700; color: #1e293b; }
+.user-meta { font-size: .8rem; color: #64748b; }
+.badge { font-size: .75rem; padding: 2px 8px; border-radius: 10px; font-weight: 700; }
+.badge-admin { background: #e3f2fd; color: #1565c0; }
+.badge-user { background: #f1f5f9; color: #475569; }
+.badge-active { background: #e8f5e9; color: #2e7d32; }
+.badge-disabled { background: #ffebee; color: #c62828; }
+.badge-count { background: #e8f5e9; color: #2e7d32; }
+.perm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 12px; }
+.perm-item { border: 1px solid #c4c7c5; border-radius: 8px; padding: 12px; background: #fff; }
+.perm-item h4 { margin-bottom: 10px; font-size: .9rem; color: #1565c0; }
+.perm-item label { display: flex; align-items: center; gap: 8px; font-size: .85rem; margin-bottom: 5px; cursor: pointer; }
+.perm-item input[type="checkbox"] { accent-color: #1565c0; }
+#msg, #editorMsg { margin-top: 12px; font-size: .9rem; padding: 10px; border-radius: 8px; display: none; }
+.msg-success { background: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9; }
+.msg-error { background: #ffebee; color: #c62828; border: 1px solid #ffcdd2; }
+.empty { text-align: center; color: #64748b; padding: 30px; font-size: 14px; }
+#loading {
+  position: fixed; inset: 0; background: rgba(255,255,255,.85); display: none;
+  justify-content: center; align-items: center; z-index: 1000; font-size: 1.1rem; color: #1565c0;
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div>
+    <h2>لوحة تحكم المسؤول</h2>
+    <div class="user-info" id="currentUserDisplay">جاري التحقق...</div>
+  </div>
+  <div>
+    <a href="index.html">🏠 الصفحة الرئيسية</a>
+    <a href="page1.html">📦 الأصناف</a>
+    <a href="page4.html">📊 التقرير</a>
+    <button id="btn-logout-nav">تسجيل الخروج</button>
+  </div>
+</div>
+
+<div style="max-width:1200px;margin:14px auto 0;padding:0 24px;display:flex;gap:10px;flex-wrap:wrap;">
+  <button class="btn" id="btn-export-backup">📦 تصدير كل البيانات</button>
+  <button class="btn btn-danger" id="btn-clear-all-data">🗑️ مسح جميع البيانات</button>
+  <span class="status" id="admin-firestore-status" style="font-size:12px;color:#64748b;align-self:center;"></span>
+</div>
+
+<div id="loading">جارٍ التحميل...</div>
+
+<div class="container">
+  <div class="grid-2">
+    <div class="card">
+      <h3>المستخدم الحالي</h3>
+      <div class="form-group">
+        <label>الاسم</label>
+        <div class="value" id="admin-user-name">—</div>
+      </div>
+      <div class="form-group">
+        <label>البريد الإلكتروني</label>
+        <div class="value" id="admin-user-email">—</div>
+      </div>
+      <div class="form-group">
+        <label>الدور</label>
+        <div class="value"><span class="badge badge-admin" id="admin-user-role">—</span></div>
+      </div>
+      <div class="form-group">
+        <label>معرّف المستخدم (UID)</label>
+        <div class="value" id="admin-user-id">—</div>
+      </div>
+      <button class="btn btn-secondary" id="btn-logout" style="width:100%;">تسجيل الخروج</button>
+    </div>
+
+    <div class="card">
+      <h3>إحصائيات البيانات</h3>
+      <ul class="user-list">
+        <li class="static">
+          <div><div class="user-name">الأصناف</div><div class="user-meta">مجموعة items</div></div>
+          <span class="badge badge-count" id="stat-items">—</span>
+        </li>
+        <li class="static">
+          <div><div class="user-name">الحركات</div><div class="user-meta">مجموعة movements</div></div>
+          <span class="badge badge-count" id="stat-movements">—</span>
+        </li>
+        <li class="static">
+          <div><div class="user-name">الجرد</div><div class="user-meta">مجموعة stocktakes</div></div>
+          <span class="badge badge-count" id="stat-stocktakes">—</span>
+        </li>
+        <li class="static">
+          <div><div class="user-name">الأذونات</div><div class="user-meta">مجموعة invoices</div></div>
+          <span class="badge badge-count" id="stat-invoices">—</span>
+        </li>
+        <li class="static">
+          <div><div class="user-name">طلبات الصرف</div><div class="user-meta">مجموعة requisitions</div></div>
+          <span class="badge badge-count" id="stat-requisitions">—</span>
+        </li>
+      </ul>
+      <div class="empty" id="emptyStats" style="display:none;">لا توجد بيانات بعد.</div>
+    </div>
+  </div>
+
+  <div id="userMgmtWrap" style="display:none;">
+    <div class="grid-2">
+      <div class="card">
+        <h3>إنشاء مستخدم جديد</h3>
+        <div class="form-group">
+          <label>الاسم</label>
+          <input type="text" id="newName" placeholder="أدخل الاسم الكامل">
+        </div>
+        <div class="form-group">
+          <label>كلمة المرور</label>
+          <input type="password" id="newPassword" placeholder="•••••••• (٦ أحرف على الأقل)">
+        </div>
+        <div class="form-group">
+          <label>الدور</label>
+          <select id="newRole">
+            <option value="user">مستخدم</option>
+            <option value="admin">مسؤول</option>
+          </select>
+        </div>
+        <button class="btn" style="width:100%;" id="btn-create-user">إنشاء المستخدم</button>
+        <div id="msg"></div>
+      </div>
+
+      <div class="card">
+        <h3>قائمة المستخدمين</h3>
+        <ul class="user-list" id="userList"></ul>
+        <div class="empty" id="emptyList" style="display:none;">لا يوجد مستخدمون بعد.</div>
+      </div>
+    </div>
+
+    <div class="card" id="editorCard" style="display:none;">
+      <h3>تعديل الصلاحيات: <span id="editUserName" style="color:#1565c0;"></span></h3>
+      <p style="color:#64748b;font-size:.85rem;margin-bottom:4px;">
+        الصلاحيات لكل مجموعة: إنشاء (Create) — عرض (Read) — تعديل (Update) — حذف (Delete) — حفظ (Save) — بحث (Search)
+      </p>
+      <div class="form-group" style="max-width:240px;margin-top:10px;">
+        <label>الدور</label>
+        <select id="editRole">
+          <option value="user">مستخدم</option>
+          <option value="admin">مسؤول</option>
+        </select>
+      </div>
+      <div class="perm-grid" id="permGrid"></div>
+      <div style="display:flex;gap:10px;margin-top:16px;align-items:center;flex-wrap:wrap;">
+        <label style="font-weight:700;font-size:.85rem;">تفعيل الحساب
+          <input type="checkbox" id="editStatus" checked style="accent-color:#1565c0;margin-inline:6px;">
+        </label>
+        <button class="btn" id="btn-save-user">حفظ التغييرات</button>
+        <button class="btn btn-danger btn-sm" id="btn-disable-user">تعطيل وإلغاء الصلاحيات</button>
+        <button class="btn btn-secondary btn-sm" id="btn-cancel-edit">إلغاء</button>
+      </div>
+      <div id="editorMsg"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>إدارة البيانات</h3>
+    <p style="color:#64748b;font-size:.85rem;margin-bottom:14px;">
+      تصدير نسخة احتياطية كاملة (JSON)، أو مسح جميع البيانات المحفوظة محليًا والبدء من الصفر.
+      المسح يحذف البيانات المحلية فقط؛ بيانات Firestore السحابية تُحذف عند أول مزامنة لاحقة بقائمة فارغة.
+    </p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button class="btn" id="btn-export-backup-2">📤 تصدير نسخة احتياطية</button>
+      <button class="btn btn-danger btn-sm" id="btn-clear-all-data-2">🗑️ مسح جميع البيانات المحفوظة</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/firestore-sync.js"></script>
+<script>
+  (function () {
+    if (!window.Auth) return;
+
+    const $ = id => document.getElementById(id);
+    const firebaseOn = !!(window.FirebaseConfig && window.FirebaseConfig.enabled && window.FirebaseDB);
+    if (!firebaseOn && !window.Auth.requireAuth()) return;
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+      ));
+    }
+
+    function showLoading(show) { $('loading').style.display = show ? 'flex' : 'none'; }
+
+    function showMsg(id, text, type) {
+      const el = $(id);
+      if (!el) return;
+      el.textContent = text;
+      el.className = type === 'success' ? 'msg-success' : 'msg-error';
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 5000);
+    }
+
+    function count(key) {
+      try {
+        const value = JSON.parse(localStorage.getItem(key) || '[]');
+        return Array.isArray(value) ? value.length : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    function render() {
+      const user = window.Auth.getCurrentUser() || {};
+      $('currentUserDisplay').textContent = 'مرحباً، ' + (user.name || user.email || user.username || '') + (user.role ? ' (' + user.role + ')' : '');
+      $('admin-user-name').textContent = user.name || '—';
+      $('admin-user-email').textContent = user.username || user.email || '—';
+      const roleEl = $('admin-user-role');
+      roleEl.textContent = user.role || '—';
+      roleEl.className = 'badge ' + (user.role === 'admin' ? 'badge-admin' : 'badge-user');
+      $('admin-user-id').textContent = user.id || '—';
+      const stats = [
+        ['stat-items', count('med_inv_items')],
+        ['stat-movements', count('med_inv_movements')],
+        ['stat-stocktakes', count('med_inv_stocktakes')],
+        ['stat-invoices', count('med_inv_invoices')],
+        ['stat-requisitions', count('med_inv_requisitions')]
+      ];
+      stats.forEach(([id, value]) => { $(id).textContent = value; });
+      $('emptyStats').style.display = stats.every(([, value]) => value === 0) ? 'block' : 'none';
+    }
+
+    $('admin-firestore-status').textContent = firebaseOn
+      ? '☁ Firestore: medical-inventory-aga'
+      : '💻 وضع محلي — Firebase غير مفعّل';
+
+    function exportBackup() {
+      try {
+        const data = {
+          exportedAt: new Date().toISOString(),
+          items: JSON.parse(localStorage.getItem('med_inv_items') || '[]'),
+          movements: JSON.parse(localStorage.getItem('med_inv_movements') || '[]'),
+          stocktakes: JSON.parse(localStorage.getItem('med_inv_stocktakes') || '[]'),
+          invoices: JSON.parse(localStorage.getItem('med_inv_invoices') || '[]'),
+          requisitions: JSON.parse(localStorage.getItem('med_inv_requisitions') || '[]'),
+          settings: JSON.parse(localStorage.getItem('med_inv_settings') || '{}'),
+          auditLog: JSON.parse(localStorage.getItem('med_inv_audit_log') || '[]')
+        };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'نسخة_احتياطية_المخزون_' + new Date().toISOString().split('T')[0] + '.json';
+        link.click();
+        URL.revokeObjectURL(url);
+        showMsg('msg', 'تم تصدير النسخة الاحتياطية بنجاح', 'success');
+      } catch (e) {
+        showMsg('msg', 'فشل التصدير: ' + e.message, 'error');
+      }
+    }
+
+    function clearAllData() {
+      if (!confirm('سيتم حذف جميع البيانات المحفوظة محليًا (الأصناف، الحركات، الجرد، الإعدادات، وسجل التدقيق). هل أنت متأكد؟')) return;
+      if (!confirm('تأكيد أخير: لا يمكن التراجع عن المسح. تابع؟')) return;
+      localStorage.clear();
+      location.reload();
+    }
+
+    async function doLogout() {
+      await window.Auth.logout();
+      window.location.href = 'login.html';
+    }
+
+    $('btn-export-backup').addEventListener('click', exportBackup);
+    $('btn-export-backup-2').addEventListener('click', exportBackup);
+    $('btn-clear-all-data').addEventListener('click', clearAllData);
+    $('btn-clear-all-data-2').addEventListener('click', clearAllData);
+    $('btn-logout').addEventListener('click', doLogout);
+    $('btn-logout-nav').addEventListener('click', doLogout);
+
+    /* ---------- user management ---------- */
+
+    let users = [];
+    let currentEditUid = null;
+
+    function renderUserList() {
+      const list = $('userList');
+      list.innerHTML = '';
+      if (!users.length) { $('emptyList').style.display = 'block'; return; }
+      $('emptyList').style.display = 'none';
+      users.forEach(u => {
+        const li = document.createElement('li');
+        if (currentEditUid === u.uid) li.className = 'selected';
+        li.onclick = () => openEditor(u.uid);
+        const roleBadge = u.role === 'admin' ? 'badge-admin' : 'badge-user';
+        const roleText = u.role === 'admin' ? 'مسؤول' : 'مستخدم';
+        const statusBadge = u.status === 'disabled' ? 'badge-disabled' : 'badge-active';
+        const statusText = u.status === 'disabled' ? 'معطل' : 'نشط';
+        li.innerHTML = `
+          <div>
+            <div class="user-name">${esc(u.name || u.email)}</div>
+            <div class="user-meta">${esc(u.username || u.email || '')}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">
+            <span class="badge ${roleBadge}">${roleText}</span>
+            <span class="badge ${statusBadge}">${statusText}</span>
+          </div>`;
+        list.appendChild(li);
+      });
+    }
+
+    async function loadUsers() {
+      if (!firebaseOn) return;
+      try {
+        const snap = await window.FirebaseDB.collection('users').get();
+        users = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+        renderUserList();
+      } catch (e) {
+        showMsg('msg', 'فشل تحميل المستخدمين: ' + e.message, 'error');
+      }
+    }
+
+    function renderPermGrid(perms) {
+      const grid = $('permGrid');
+      grid.innerHTML = '';
+      window.Auth.COLLECTIONS.forEach(col => {
+        const item = document.createElement('div');
+        item.className = 'perm-item';
+        let inner = `<h4>${esc(col.title)} (${esc(col.id)})</h4>`;
+        window.Auth.PERMISSIONS.forEach(op => {
+          const checked = perms && perms[col.id] && perms[col.id][op.id] ? 'checked' : '';
+          inner += `<label><input type="checkbox" class="perm-chk" data-perm="${op.id}" data-col="${col.id}" ${checked}> ${esc(op.title)}</label>`;
+        });
+        item.innerHTML = inner;
+        grid.appendChild(item);
+      });
+    }
+
+    function collectPerms() {
+      const perms = window.Auth.emptyPerms();
+      document.querySelectorAll('.perm-chk').forEach(chk => {
+        perms[chk.dataset.col][chk.dataset.perm] = chk.checked;
+      });
+      return perms;
+    }
+
+    function openEditor(uid) {
+      const u = users.find(x => x.uid === uid);
+      if (!u) return;
+      currentEditUid = uid;
+      $('editorCard').style.display = 'block';
+      $('editUserName').textContent = u.name || u.email || uid;
+      $('editRole').value = u.role === 'admin' ? 'admin' : 'user';
+      $('editStatus').checked = u.status !== 'disabled';
+      renderPermGrid(u.permissions || window.Auth.emptyPerms());
+      renderUserList();
+      $('editorCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function cancelEdit() {
+      currentEditUid = null;
+      $('editorCard').style.display = 'none';
+      renderUserList();
+    }
+
+    async function saveUser() {
+      if (!currentEditUid || !firebaseOn) return;
+      const me = window.Auth.getCurrentUser() || {};
+      if (currentEditUid === me.id && $('editRole').value !== 'admin') {
+        showMsg('editorMsg', 'لا يمكنك إزالة دور المسؤول عن نفسك', 'error');
+        return;
+      }
+      try {
+        await window.FirebaseDB.collection('users').doc(currentEditUid).update({
+          role: $('editRole').value,
+          status: $('editStatus').checked ? 'active' : 'disabled',
+          permissions: collectPerms()
+        });
+        showMsg('editorMsg', 'تم حفظ الصلاحيات بنجاح', 'success');
+        await loadUsers();
+        if (currentEditUid === me.id) {
+          await window.Auth.refreshProfile();
+          render();
+        }
+      } catch (e) {
+        showMsg('editorMsg', 'فشل الحفظ: ' + e.message, 'error');
+      }
+    }
+
+    async function disableUser() {
+      if (!currentEditUid || !firebaseOn) return;
+      const me = window.Auth.getCurrentUser() || {};
+      if (currentEditUid === me.id) {
+        showMsg('editorMsg', 'لا يمكنك تعطيل حسابك الحالي', 'error');
+        return;
+      }
+      if (!confirm('سيتم تعطيل الحساب وإلغاء جميع صلاحياته. متابعة؟')) return;
+      try {
+        await window.FirebaseDB.collection('users').doc(currentEditUid).update({
+          status: 'disabled', role: 'user', permissions: window.Auth.emptyPerms()
+        });
+        showMsg('editorMsg', 'تم تعطيل الحساب وإلغاء صلاحياته', 'success');
+        cancelEdit();
+        await loadUsers();
+      } catch (e) {
+        showMsg('editorMsg', 'فشل التعطيل: ' + e.message, 'error');
+      }
+    }
+
+    async function createUser() {
+      if (!firebaseOn) {
+        showMsg('msg', 'Firebase غير مفعّل — لا يمكن إنشاء مستخدمين', 'error');
+        return;
+      }
+      const name = $('newName').value.trim();
+      const password = $('newPassword').value;
+      const role = $('newRole').value;
+      const email = window.Auth.usernameToEmail(name);
+      if (!name || !password) { showMsg('msg', 'الرجاء إدخال الاسم وكلمة المرور', 'error'); return; }
+      if (!email) { showMsg('msg', 'الاسم غير صالح', 'error'); return; }
+      if (password.length < 6) { showMsg('msg', 'كلمة المرور قصيرة (٦ أحرف على الأقل)', 'error'); return; }
+      if (users.some(u => (u.email || '').toLowerCase() === email.toLowerCase())) {
+        showMsg('msg', 'يوجد مستخدم بهذا الاسم بالفعل', 'error');
+        return;
+      }
+
+      const btn = $('btn-create-user');
+      btn.disabled = true;
+      let secondary = null;
+      try {
+        secondary = firebase.initializeApp(window.FirebaseConfig.config, 'secondary-' + Date.now());
+        const credential = await secondary.auth().createUserWithEmailAndPassword(email, password);
+        const uid = credential.user.uid;
+        await secondary.auth().signOut();
+        await window.FirebaseDB.collection('users').doc(uid).set({
+          uid: uid,
+          name: name,
+          username: name,
+          email: email,
+          role: role,
+          status: 'active',
+          permissions: role === 'admin' ? window.Auth.fullPerms() : window.Auth.defaultPerms(),
+          createdAt: new Date().toISOString()
+        });
+        showMsg('msg', 'تم إنشاء المستخدم بنجاح: ' + name, 'success');
+        $('newName').value = '';
+        $('newPassword').value = '';
+        await loadUsers();
+        openEditor(uid);
+      } catch (e) {
+        showMsg('msg', 'فشل الإنشاء: ' + e.message, 'error');
+      } finally {
+        btn.disabled = false;
+        if (secondary) {
+          try { await secondary.delete(); } catch (e) { /* ignore */ }
+        }
+      }
+    }
+
+    render();
+    if (window.FirestoreSync && window.FirestoreSync.enabled()) {
+      showLoading(true);
+      window.FirestoreSync.pullAll().then(render).finally(() => showLoading(false));
+    }
+
+    (async function initAdmin() {
+      if (!firebaseOn) return;
+      showLoading(true);
+      try {
+        const user = window.Auth.authStateReady
+          ? await window.Auth.authStateReady()
+          : await window.Auth.refreshProfile();
+        render();
+        if (!user) {
+          window.location.href = 'login.html';
+          return;
+        }
+        if (user.role !== 'admin') {
+          alert('غير مسموح بدخول لوحة المسؤولين');
+          window.location.href = 'index.html';
+          return;
+        }
+        $('userMgmtWrap').style.display = 'block';
+        $('btn-create-user').addEventListener('click', createUser);
+        $('btn-save-user').addEventListener('click', saveUser);
+        $('btn-disable-user').addEventListener('click', disableUser);
+        $('btn-cancel-edit').addEventListener('click', cancelEdit);
+        await loadUsers();
+      } finally {
+        showLoading(false);
+      }
+    })();
+  })();
+</script>
+
+</body>
+</html>

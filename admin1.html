@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لوحة تحكم المسؤول — نظام إدارة الوجبات</title>
+<link rel="icon" href="logo.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="logo.png">
+<meta name="theme-color" content="#0d47a1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Cairo', sans-serif; background: #f8fafc; color: #1e293b; direction: rtl; }
+.topbar {
+  background: #0d47a1; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between;
+  align-items: center; flex-wrap: wrap; gap: 12px;
+}
+.topbar h2 { font-size: 1.2rem; }
+.topbar .user-info { font-size: .9rem; opacity: .95; }
+.topbar a, .topbar button {
+  color: #bbdefb; text-decoration: none; font-family: inherit; font-size: 13px; font-weight: 700;
+  background: none; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; padding: 6px 12px; cursor: pointer; margin-inline: 4px;
+}
+.topbar a:hover, .topbar button:hover { background: rgba(255,255,255,.12); }
+.container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+.card { background: #fff; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,.06); padding: 20px; margin-bottom: 20px; }
+.card h3 { color: #0d47a1; font-size: 1.05rem; border-bottom: 2px solid #e8f0fe; padding-bottom: 8px; margin-bottom: 14px; }
+.grid-2 { display: grid; grid-template-columns: 320px 1fr; gap: 24px; }
+@media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+.form-group { margin-bottom: 12px; }
+.form-group label { display: block; margin-bottom: 5px; font-weight: 700; font-size: 13px; color: #334155; }
+.form-group input, .form-group select {
+  width: 100%; padding: 9px 12px; border: 1px solid #c4c7c5; border-radius: 8px; font-size: 13px; font-family: inherit;
+}
+.form-group input:focus, .form-group select:focus { outline: none; border-color: #1565c0; box-shadow: 0 0 0 3px rgba(21,101,192,.12); }
+.btn {
+  padding: 8px 16px; border: none; border-radius: 8px; background: #1565c0; color: #fff; font-weight: 800;
+  font-size: 13px; cursor: pointer; font-family: inherit;
+}
+.btn:hover { background: #0d47a1; }
+.btn-secondary { background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; }
+.btn-secondary:hover { background: #e2e8f0; }
+.btn-danger { background: #d32f2f; }
+.btn-danger:hover { background: #b71c1c; }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+.user-list { list-style: none; }
+.user-list li {
+  padding: 10px 12px; border-bottom: 1px solid #eef2f5; cursor: pointer;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.user-list li:hover { background: #e8f0fe; }
+.user-list li.selected { background: #bbdefb; font-weight: 700; }
+.user-name { font-weight: 700; color: #1e293b; }
+.user-meta { font-size: .8rem; color: #64748b; }
+.badge { font-size: .75rem; padding: 2px 8px; border-radius: 10px; }
+.badge-admin { background: #e3f2fd; color: #1565c0; }
+.badge-user { background: #f1f5f9; color: #475569; }
+.badge-active { background: #e8f5e9; color: #2e7d32; }
+.badge-disabled { background: #ffebee; color: #c62828; }
+.perm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 12px; }
+.perm-item { border: 1px solid #c4c7c5; border-radius: 8px; padding: 12px; background: #fff; }
+.perm-item h4 { margin-bottom: 10px; font-size: .9rem; color: #1565c0; }
+.perm-item label { display: flex; align-items: center; gap: 8px; font-size: .85rem; margin-bottom: 5px; cursor: pointer; }
+.perm-item input[type="checkbox"] { accent-color: #1565c0; }
+#msg { margin-top: 12px; font-size: .9rem; padding: 10px; border-radius: 8px; display: none; }
+.msg-success { background: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9; }
+.msg-error { background: #ffebee; color: #c62828; border: 1px solid #ffcdd2; }
+.empty { text-align: center; color: #64748b; padding: 30px; font-size: 14px; }
+#loading {
+  position: fixed; inset: 0; background: rgba(255,255,255,.85); display: none;
+  justify-content: center; align-items: center; z-index: 1000; font-size: 1.1rem; color: #1565c0;
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div>
+    <h2>لوحة تحكم المسؤول</h2>
+    <div class="user-info" id="currentUserDisplay">جاري التحقق...</div>
+  </div>
+  <div>
+    <a href="index.html">الرئيسية</a>
+    <a href="report.html">📊 التقرير المجمع</a>
+    <button id="adminPwdBtn" onclick="admin.changeOwnPassword()">🔑 كلمة المرور</button>
+    <button onclick="Auth.signOut(); window.location.href='auth.html';">تسجيل الخروج</button>
+  </div>
+</div>
+
+<div style="max-width:1200px;margin:14px auto 0;padding:0 24px;display:flex;gap:10px;flex-wrap:wrap;">
+  <button class="btn" id="showGridsBtn" onclick="admin.showSavedGrids()">🗂️ الجداول المحفوظة</button>
+  <button class="btn" id="showReportsBtn" onclick="admin.showSavedReports()">📄 الفاتورات المحفوظة</button>
+  <button class="btn" id="showMessagesBtn" onclick="admin.showMessages()">📨 الرسائل</button>
+  <button class="btn" id="showDailyFormsBtn" onclick="admin.showDailyForms()">📋 الإستمارات المحفوظة</button>
+  <button class="btn" id="showFormRequestsBtn" onclick="admin.showDailyFormRequests()">📥 طلبات الإستمارات</button>
+  <button class="btn" id="exportAllBtn" onclick="admin.exportAllData()">📦 تصدير كل البيانات</button>
+  <button class="btn" id="importBtn" onclick="admin.importData()">📥 استيراد بيانات</button>
+  <span class="status" id="dataStatus" style="font-size:12px;color:#64748b;align-self:center;"></span>
+</div>
+
+<div id="loading">جارٍ التحميل...</div>
+
+<div class="container">
+  <div class="grid-2">
+    <div class="card">
+      <h3>إنشاء مستخدم جديد</h3>
+      <div class="form-group">
+        <label>الاسم</label>
+        <input type="text" id="newName" placeholder="أدخل الاسم الكامل">
+      </div>
+      <div class="form-group">
+        <label>كلمة المرور</label>
+        <input type="password" id="newPassword" placeholder="••••••••">
+      </div>
+      <div class="form-group">
+        <label>الدور</label>
+        <select id="newRole">
+          <option value="user">مستخدم</option>
+          <option value="admin">مسؤول</option>
+        </select>
+      </div>
+      <button class="btn" style="width:100%;" onclick="admin.createUser()">إنشاء المستخدم</button>
+    </div>
+
+    <div class="card">
+      <h3>قائمة المستخدمين</h3>
+      <ul class="user-list" id="userList"></ul>
+      <div class="empty" id="emptyList" style="display:none;">لا يوجد مستخدمون بعد.</div>
+    </div>
+  </div>
+
+  <div class="card" id="editorCard" style="display:none;">
+    <h3>تعديل الصلاحيات: <span id="editUserName" style="color:#1565c0;"></span></h3>
+    <p style="color:#64748b;font-size:.85rem;margin-bottom:4px;">
+      الصلاحيات لكل جدول: إنشاء (Create) — عرض (Read) — تعديل (Update) — حذف (Delete) — حفظ (Save) — بحث (Search)
+    </p>
+    <div class="perm-grid" id="permGrid"></div>
+    <div style="display:flex;gap:10px;margin-top:16px;align-items:center;flex-wrap:wrap;">
+      <label style="font-weight:700;font-size:.85rem;">تفعيل الحساب
+        <input type="checkbox" id="editStatus" checked style="accent-color:#1565c0;margin-inline:6px;">
+      </label>
+      <button class="btn" onclick="admin.saveUser()">حفظ التغييرات</button>
+      <button class="btn btn-danger btn-sm" onclick="admin.deleteUser()">حذف المستخدم</button>
+      <button class="btn btn-secondary btn-sm" onclick="admin.cancelEdit()">إلغاء</button>
+    </div>
+    <div id="msg"></div>
+  </div>
+
+  <div class="card" id="savedDataCard" style="display:none;">
+    <h3 id="savedDataTitle">الجداول المحفوظة</h3>
+    <div id="reportDeptFilters" style="display:none;gap:8px;margin-bottom:12px;flex-wrap:wrap;"></div>
+    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+      <input type="search" id="savedDataSearch" placeholder="🔍 بحث..." style="padding:8px 12px;border:1px solid #c4c7c5;border-radius:8px;font-family:inherit;flex:1;min-width:180px;">
+      <button class="btn btn-secondary btn-sm" onclick="admin.closeSavedData()">إغلاق</button>
+    </div>
+    <div id="savedDataList"></div>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/firebase-init.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/cells.js"></script>
+<script>
+let auth = null, db = null, sdk = null;
+
+const admin = (() => {
+  let users = [];
+  let currentEditUid = null;
+  let reportSheetFilter = '';
+
+  const $ = id => document.getElementById(id);
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+  }
+
+  function showLoading(show) { $('loading').style.display = show ? 'flex' : 'none'; }
+
+  function confirmDialog(message, onConfirm) {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;z-index:1000;';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fff;padding:24px;border-radius:12px;max-width:400px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,0.2);';
+    box.innerHTML = `
+      <div style="font-size:15px;font-weight:600;margin-bottom:8px;color:#1f1f1f;">تأكيد الحذف</div>
+      <div style="font-size:14px;color:#333;margin-bottom:20px;">${esc(message)}</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button id="confirmCancel" class="btn" style="padding:8px 16px;">إلغاء</button>
+        <button id="confirmOk" class="btn danger" style="padding:8px 16px;">حذف</button>
+      </div>`;
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    box.querySelector('#confirmCancel').onclick = () => { document.body.removeChild(overlay); };
+    box.querySelector('#confirmOk').onclick = () => { document.body.removeChild(overlay); if (onConfirm) onConfirm(); };
+    overlay.onclick = e => { if (e.target === overlay) document.body.removeChild(overlay); };
+  }
+
+  function showMsg(text, type) {
+    const el = $('msg');
+    el.textContent = text;
+    el.className = type === 'success' ? 'msg-success' : 'msg-error';
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 5000);
+  }
+
+  async function loadUsers() {
+    try {
+      users = await Cloud.listUsers();
+      renderUserList();
+      admin.showLoading(false);
+    } catch (e) {
+      showMsg('فشل تحميل المستخدمين: ' + e.message, 'error');
+      admin.showLoading(false);
+    }
+  }
+
+  function renderUserList() {
+    const list = $('userList');
+    list.innerHTML = '';
+    if (!users.length) { $('emptyList').style.display = 'block'; return; }
+    $('emptyList').style.display = 'none';
+    users.forEach(u => {
+      const li = document.createElement('li');
+      li.className = currentEditUid === u.uid ? 'selected' : '';
+      li.onclick = () => openEditor(u.uid);
+      const roleBadge = u.role === 'admin' ? 'badge-admin' : 'badge-user';
+      const roleText = u.role === 'admin' ? 'مسؤول' : 'مستخدم';
+      const statusBadge = u.status === 'disabled' ? 'badge-disabled' : 'badge-active';
+      const statusText = u.status === 'disabled' ? 'معطل' : 'نشط';
+      li.innerHTML = `
+        <div>
+          <div class="user-name">${esc(u.name || u.email)}</div>
+          <div class="user-meta">${esc(u.email)}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">
+          <span class="badge ${roleBadge}">${roleText}</span>
+          <span class="badge ${statusBadge}">${statusText}</span>
+        </div>`;
+      list.appendChild(li);
+    });
+  }
+
+  function openEditor(uid) {
+    const u = users.find(x => x.uid === uid);
+    if (!u) return;
+    currentEditUid = uid;
+    $('editorCard').style.display = 'block';
+    $('editUserName').textContent = u.name || u.email;
+    $('editStatus').checked = u.status !== 'disabled';
+    renderPermGrid(u.permissions || {});
+    renderUserList();
+  }
+
+  function renderPermGrid(perms) {
+    const grid = $('permGrid');
+    grid.innerHTML = '';
+    Auth.PERMISSIONS.forEach(p => {
+      const item = document.createElement('div');
+      item.className = 'perm-item';
+      const title = { create: 'إنشاء (Create)', read: 'عرض (Read)', update: 'تعديل (Update)', delete: 'حذف (Delete)', save: 'حفظ (Save)', search: 'بحث (Search)' }[p] || p;
+      let inner = `<h4>${title}</h4>`;
+      SHEETS.forEach(s => {
+        const checked = perms[s.id] && perms[s.id][p] ? 'checked' : '';
+        inner += `<label><input type="checkbox" class="perm-chk" data-perm="${p}" data-sheet="${s.id}" ${checked}> ${s.title}</label>`;
+      });
+      item.innerHTML = inner;
+      grid.appendChild(item);
+    });
+    const p9 = document.createElement('div');
+    p9.className = 'perm-item';
+    const p9Titles = { create: 'إنشاء (Create)', read: 'عرض (Read)', update: 'تعديل (Update)', delete: 'حذف (Delete)', save: 'حفظ/إرسال (Save)', search: 'بحث (Search)' };
+    let p9inner = '<h4>صفحة إستمارة اليومية الجديدة (page9)</h4>';
+    Auth.PERMISSIONS.forEach(p => {
+      const checked = perms.page9 && perms.page9[p] ? 'checked' : '';
+      p9inner += `<label><input type="checkbox" class="perm-chk" data-perm="${p}" data-sheet="page9" ${checked}> ${p9Titles[p] || p}</label>`;
+    });
+    p9.innerHTML = p9inner;
+    grid.appendChild(p9);
+  }
+
+  function collectPerms() {
+    const perms = {};
+    SHEETS.forEach(s => { perms[s.id] = {}; });
+    perms.page9 = {};
+    document.querySelectorAll('.perm-chk').forEach(chk => {
+      perms[chk.dataset.sheet][chk.dataset.perm] = chk.checked;
+    });
+    return perms;
+  }
+
+  async function saveUser() {
+    if (!currentEditUid) return;
+    try {
+      await Cloud.updateUser(currentEditUid, {
+        permissions: collectPerms(),
+        status: $('editStatus').checked ? 'active' : 'disabled'
+      });
+      showMsg('تم حفظ الصلاحيات بنجاح', 'success');
+      loadUsers();
+    } catch (e) {
+      showMsg('فشل الحفظ: ' + e.message, 'error');
+    }
+  }
+
+  async function deleteUser() {
+    if (!currentEditUid) return;
+    if (auth && auth.currentUser && currentEditUid === auth.currentUser.uid) {
+      showMsg('لا يمكنك تعطيل حسابك الحالي', 'error');
+      return;
+    }
+    confirmDialog('سيتم تعطيل الحساب وإلغاء جميع صلاحياته. متابعة؟', async () => {
+      try {
+        await Cloud.updateUser(currentEditUid, {
+          status: 'disabled', role: 'user', permissions: Auth.emptyPerms()
+        });
+        showMsg('تم تعطيل الحساب وإلغاء صلاحياته', 'success');
+        currentEditUid = null;
+        $('editorCard').style.display = 'none';
+        loadUsers();
+      } catch (e) {
+        showMsg('فشل التعطيل: ' + e.message, 'error');
+      }
+    });
+  }
+
+  function cancelEdit() {
+    currentEditUid = null;
+    $('editorCard').style.display = 'none';
+    renderUserList();
+  }
+
+  /* ---------- saved grids & reports viewer ---------- */
+
+  const SHEET_TITLES = {};
+  SHEETS.forEach(s => { SHEET_TITLES[s.id] = s.title; });
+
+  function setDataStatus(text) {
+    const el = $('dataStatus');
+    if (el) el.textContent = text;
+  }
+
+  function hideDeptFilters() {
+    const wrap = $('reportDeptFilters');
+    if (wrap) wrap.style.display = 'none';
+    reportSheetFilter = '';
+  }
+
+  async function showSavedGrids() {
+    hideDeptFilters();
+    $('savedDataCard').style.display = 'block';
+    $('savedDataTitle').textContent = 'الجداول المحفوظة';
+    setDataStatus('جاري التحميل...');
+    try {
+      const grids = await Cloud.listGrids();
+      renderSavedGrids(grids);
+      setDataStatus(grids.length ? `${grids.length} جدول محفوظ` : 'لا توجد جداول محفوظة');
+    } catch (e) {
+      setDataStatus('فشل التحميل: ' + e.message);
+    }
+  }
+
+  async function showSavedReports() {
+    reportSheetFilter = '';
+    $('savedDataCard').style.display = 'block';
+    $('savedDataTitle').textContent = 'الفاتورات المحفوظة';
+    setDataStatus('جاري التحميل...');
+    try {
+      const reports = await Cloud.listReports();
+      renderSavedReports(reports);
+      setDataStatus(reports.length ? `${reports.length} فاتوره محفوظة` : 'لا توجد فاتورات محفوظة');
+    } catch (e) {
+      setDataStatus('فشل التحميل: ' + e.message);
+    }
+  }
+
+  async function showDailyForms() {
+    hideDeptFilters();
+    $('savedDataCard').style.display = 'block';
+    $('savedDataTitle').textContent = 'الإستمارات المحفوظة';
+    setDataStatus('جاري التحميل...');
+    try {
+      const byId = new Map();
+      (await Cloud.listDailyForms()).forEach(f => byId.set(f.id, { ...f, source: 'cloud' }));
+      try {
+        (window.Storage ? Storage.listRecords('page8') : []).forEach(r => {
+          if (!byId.has(r.id)) byId.set(r.id, { ...r, source: 'local' });
+        });
+      } catch (_) { /* ignore */ }
+      const forms = Array.from(byId.values()).sort((a, b) =>
+        String(b.dateKey || b.id).localeCompare(String(a.dateKey || a.id)));
+      renderDailyForms(forms);
+      setDataStatus(forms.length ? `${forms.length} إستمارة محفوظة` : 'لا توجد إستمارات محفوظة');
+    } catch (e) {
+      setDataStatus('فشل التحميل: ' + e.message);
+    }
+  }
+
+  const FormRequests = {
+    async list() {
+      if (typeof Cloud.listDailyFormRequests === 'function') return Cloud.listDailyFormRequests();
+      const sdk = await FirebaseInit.ready();
+      if (!sdk) return [];
+      const q = sdk.F.query(sdk.F.collection(sdk.db, 'dailyFormRequests'), sdk.F.orderBy('dateKey', 'desc'), sdk.F.limit(200));
+      const snap = await sdk.F.getDocs(q);
+      return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    },
+    async setStatus(id, status) {
+      if (typeof Cloud.setDailyFormRequestStatus === 'function') return Cloud.setDailyFormRequestStatus(id, status);
+      const sdk = await FirebaseInit.ready();
+      if (!sdk) return false;
+      try {
+        await sdk.F.updateDoc(sdk.F.doc(sdk.db, 'dailyFormRequests', id), { status, reviewedAt: sdk.F.serverTimestamp() });
+        return true;
+      } catch (e) { return false; }
+    },
+    async approve(r) {
+      const sdk = await FirebaseInit.ready();
+      if (!sdk || !r || !r.dateKey) return false;
+      try {
+        await sdk.F.setDoc(sdk.F.doc(sdk.db, 'dailyForms', 'page8_' + r.dateKey), {
+          dateKey: r.dateKey, year: r.year, month: r.month, day: r.day,
+          weekday: r.weekday, cells: r.cells || {}, uid: r.uid,
+          userName: r.userName || '', cellsCount: r.cellsCount || 0,
+          updatedAt: sdk.F.serverTimestamp()
+        });
+        return await FormRequests.setStatus(r.id, 'approved');
+      } catch (e) { return false; }
+    },
+    async deny(r) {
+      return FormRequests.setStatus(r.id, 'denied');
+    }
+  };
+
+  async function showDailyFormRequests() {
+    hideDeptFilters();
+    $('savedDataCard').style.display = 'block';
+    $('savedDataTitle').textContent = 'طلبات الإستمارات';
+    setDataStatus('جاري التحميل...');
+    try {
+      const requests = await FormRequests.list();
+      renderDailyFormRequests(requests);
+      const pending = requests.filter(r => !r.status || r.status === 'pending').length;
+      setDataStatus(requests.length ? `${requests.length} طلب${pending ? ` — ${pending} بانتظار الاعتماد` : ''}` : 'لا توجد طلبات إستمارات');
+    } catch (e) {
+      setDataStatus('فشل التحميل: ' + e.message);
+    }
+  }
+
+  function renderDailyFormRequests(requests) {
+    const list = $('savedDataList');
+    if (!requests.length) {
+      list.innerHTML = '<div class="empty">لا توجد طلبات إستمارات بعد.</div>';
+      return;
+    }
+    const statusOf = r => r.status === 'approved' || r.status === 'denied' ? r.status : 'pending';
+    const statusLabel = {
+      pending: '⏳ بانتظار الاعتماد',
+      approved: '✅ معتمدة — محفوظة كإستمارة',
+      denied: '❌ مرفوضة'
+    };
+    const sorted = [...requests].sort((a, b) =>
+      ((statusOf(a) === 'pending' ? 0 : 1) - (statusOf(b) === 'pending' ? 0 : 1)) ||
+      String(b.dateKey || '').localeCompare(String(a.dateKey || '')));
+    const ul = document.createElement('ul');
+    ul.className = 'user-list';
+    sorted.forEach(r => {
+      const status = statusOf(r);
+      const when = r.createdAt ? formatDate(r.createdAt) : '';
+      const dateLabel = r.year ? `${r.weekday || ''} ${r.day}/${r.month}/${r.year}`.trim() : (r.dateKey || r.id);
+      const li = document.createElement('li');
+      li.style.cursor = 'default';
+      li.innerHTML = `
+        <div>
+          <div class="user-name">${esc(dateLabel)}</div>
+          <div class="user-meta">${esc(r.userName || '')}${when ? ' • ' + esc(when) : ''}${r.cellsCount ? ' • ' + esc(r.cellsCount) + ' خلية' : ''} • ${esc(statusLabel[status])}</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="btn btn-sm" data-view="${esc(r.id)}">👁️ عرض</button>
+          ${status === 'pending' ? `<button class="btn btn-sm" data-approve="${esc(r.id)}">✅ اعتماد</button>
+          <button class="btn btn-sm btn-danger" data-deny="${esc(r.id)}">❌ رفض</button>` : ''}
+        </div>`;
+      li.querySelector('[data-view]').onclick = () => window.open('page9.html?request=' + encodeURIComponent(r.id), '_blank');
+      const approveBtn = li.querySelector('[data-approve]');
+      if (approveBtn) approveBtn.onclick = async () => {
+        const ok = await FormRequests.approve(r);
+        setDataStatus(ok ? '✅ تم اعتماد الإستمارة وحفظها' : '❌ فشل الاعتماد');
+        if (ok) showDailyFormRequests();
+      };
+      const denyBtn = li.querySelector('[data-deny]');
+      if (denyBtn) denyBtn.onclick = async () => {
+        const ok = await FormRequests.deny(r);
+        setDataStatus(ok ? '❌ تم رفض الإستمارة' : '❌ فشل الرفض');
+        if (ok) showDailyFormRequests();
+      };
+      ul.appendChild(li);
+    });
+    list.replaceChildren(ul);
+  }
+
+  function renderDailyForms(forms) {
+    const list = $('savedDataList');
+    if (!forms.length) {
+      list.innerHTML = '<div class="empty">لا توجد إستمارات محفوظة بعد.</div>';
+      return;
+    }
+    const ul = document.createElement('ul');
+    ul.className = 'user-list';
+    forms.forEach(f => {
+      const when = f.updatedAt ? formatDate(f.updatedAt) : (f.savedAt ? new Date(f.savedAt).toLocaleString('ar-EG') : '');
+      const dateLabel = f.year ? `${f.weekday || ''} ${f.day}/${f.month}/${f.year}`.trim() : (f.dateKey || f.id);
+      const li = document.createElement('li');
+      li.style.cursor = 'default';
+      li.innerHTML = `
+        <div>
+          <div class="user-name">${esc(dateLabel)} ${f.source === 'cloud' ? '☁️' : '📴'}</div>
+          <div class="user-meta">${esc(f.userName || '')}${when ? ' • ' + esc(when) : ''}${f.cellsCount ? ' • ' + esc(f.cellsCount) + ' خلية' : ''}</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="btn btn-sm" data-view="${esc(f.id)}">👁️ عرض</button>
+          <button class="btn btn-sm btn-danger" data-del="${esc(f.id)}">🗑️</button>
+        </div>`;
+      li.querySelector('[data-view]').onclick = () => window.open('page8.html?form=' + encodeURIComponent(f.id), '_blank');
+      li.querySelector('[data-del]').onclick = () => deleteDailyForm(f.id);
+      ul.appendChild(li);
+    });
+    list.replaceChildren(ul);
+  }
+
+  async function deleteDailyForm(id) {
+    confirmDialog('حذف هذه الإستمارة؟', async () => {
+      try { await Cloud.deleteDailyForm(id); } catch (_) { /* ignore */ }
+      try { if (window.Storage) Storage.deleteRecord('page8', id); } catch (_) { /* ignore */ }
+      setDataStatus('تم حذف الإستمارة');
+      showDailyForms();
+    });
+  }
+
+  function renderSavedGrids(grids) {
+    const list = $('savedDataList');
+    if (!grids.length) {
+      list.innerHTML = '<div class="empty">لا توجد جداول محفوظة بعد.</div>';
+      return;
+    }
+    const ul = document.createElement('ul');
+    ul.className = 'user-list';
+    grids.forEach(g => {
+      const sheetTitle = SHEET_TITLES[g.sheetId] || g.sheetId;
+      const meta = g._meta || {};
+      const when = g.updatedAt ? formatDate(g.updatedAt) : (meta.savedAt ? new Date(meta.savedAt).toLocaleString('ar-EG') : '');
+      const li = document.createElement('li');
+      li.style.cursor = 'default';
+      li.innerHTML = `
+        <div>
+          <div class="user-name">${esc(sheetTitle)}</div>
+          <div class="user-meta">${esc(g.periodKey || '')}${when ? ' • ' + esc(when) : ''}</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="btn btn-sm" data-view="${esc(g.id)}">👁️ عرض</button>
+          <button class="btn btn-sm" data-dl="${esc(g.id)}">⬇️ تنزيل</button>
+          <button class="btn btn-sm btn-danger" data-del="${esc(g.id)}">🗑️</button>
+        </div>`;
+      li.querySelector('[data-view]').onclick = () => viewGrid(g);
+      li.querySelector('[data-dl]').onclick = () => downloadGrid(g);
+      li.querySelector('[data-del]').onclick = () => deleteGrid(g.id);
+      ul.appendChild(li);
+    });
+    list.replaceChildren(ul);
+  }
+
+  function reportTitle(r) {
+    const fallback = { page1: 'العاملين', page2: 'الكلى والوحدات', page3: 'مرضى المجاني', page4: 'مرضى التأمين', page5: 'مرضى النفقة' };
+    const short = String(r.sheetTitle || '').replace(/^جدول تفريغ وجبات\s*/, '').trim() || fallback[r.sheetId] || r.sheetId || '';
+    const range = r.periodLabel || r.periodKey || '';
+    return `فاتورة ${short}${range ? ' عن المدة ' + range : ''}`;
+  }
+
+  const byReportPeriod = typeof compareReportsByPeriod === 'function' ? compareReportsByPeriod : (a, b) => {
+    const per = r => {
+      const m = String(r && (r.periodKey || r.id) || '').match(/(\d{4})_(\d{1,2})_P([12])/);
+      if (m) return [+m[1], +m[2], +m[3]];
+      const d = String(r && r.periodLabel || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      return d ? [+d[3], +d[2], +d[1] >= 16 ? 2 : 1] : [0, 0, 0];
+    };
+    const ts = r => { const v = r && r.createdAt; return !v ? 0 : typeof v.toDate === 'function' ? v.toDate().getTime() : v.seconds ? v.seconds * 1000 : (Date.parse(v) || 0); };
+    const pa = per(a), pb = per(b);
+    return (pb[0] - pa[0]) || (pb[1] - pa[1]) || (pb[2] - pa[2]) || (ts(b) - ts(a));
+  };
+
+  function deptLabel(sheet) {
+    return String(sheet.title || sheet.id).replace(/^جدول تفريغ وجبات\s*/, '').trim() || sheet.id;
+  }
+
+  function renderDeptFilters(reports) {
+    const wrap = $('reportDeptFilters');
+    if (!wrap) return;
+    const counts = {};
+    reports.forEach(r => { if (r.sheetId) counts[r.sheetId] = (counts[r.sheetId] || 0) + 1; });
+    wrap.replaceChildren();
+    const mk = (id, label, count) => {
+      const b = document.createElement('button');
+      b.className = 'btn btn-sm' + (reportSheetFilter === id ? '' : ' btn-secondary');
+      b.textContent = `${label} (${count})`;
+      b.onclick = () => { reportSheetFilter = id; renderDeptFilters(reports); applySavedDataVisibility(); };
+      wrap.appendChild(b);
+    };
+    mk('', 'الكل', reports.length);
+    SHEETS.forEach(s => mk(s.id, deptLabel(s), counts[s.id] || 0));
+    wrap.style.display = reports.length ? 'flex' : 'none';
+  }
+
+  function applySavedDataVisibility() {
+    const q = ($('savedDataSearch') && $('savedDataSearch').value || '').trim();
+    document.querySelectorAll('#savedDataList li').forEach(li => {
+      const sheetOk = !reportSheetFilter || li.dataset.sheetId === reportSheetFilter;
+      li.style.display = sheetOk && (!q || li.textContent.includes(q)) ? '' : 'none';
+    });
+  }
+
+  function renderSavedReports(reports) {
+    reports = [...reports].sort(byReportPeriod);
+    renderDeptFilters(reports);
+    const list = $('savedDataList');
+    if (!reports.length) {
+      list.innerHTML = '<div class="empty">لا توجد فاتورات محفوظة بعد.</div>';
+      return;
+    }
+    const ul = document.createElement('ul');
+    ul.className = 'user-list';
+    reports.forEach(r => {
+      const when = r.createdAt ? formatDate(r.createdAt) : '';
+      const li = document.createElement('li');
+      li.style.cursor = 'default';
+      li.dataset.sheetId = r.sheetId || '';
+      li.innerHTML = `
+        <div>
+          <div class="user-name">${esc(reportTitle(r))}</div>
+          <div class="user-meta">${r.userName ? esc(r.userName) : ''}${when ? (r.userName ? ' • ' : '') + esc(when) : ''}</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <span style="font-weight:800;color:#0d47a1;background:#eaf2fb;border-radius:8px;padding:3px 10px;font-size:12px;">الإجمالي: ${esc(r.grandTotal ?? 0)}</span>
+          <button class="btn btn-sm" data-view="${esc(r.id)}">👁️ عرض</button>
+          <button class="btn btn-sm" data-dl="${esc(r.id)}">⬇️ تنزيل</button>
+          <button class="btn btn-sm btn-danger" data-del="${esc(r.id)}">🗑️</button>
+        </div>`;
+      li.querySelector('[data-view]').onclick = () => viewReport(r);
+      li.querySelector('[data-dl]').onclick = () => downloadReport(r);
+      li.querySelector('[data-del]').onclick = () => deleteReport(r.id);
+      ul.appendChild(li);
+    });
+    list.replaceChildren(ul);
+  }
+
+  function formatDate(ts) {
+    try {
+      const d = ts && ts.seconds ? new Date(ts.seconds * 1000) : new Date(ts);
+      return isNaN(d) ? '' : d.toLocaleString('ar-EG');
+    } catch (e) { return ''; }
+  }
+
+  function downloadGrid(g) {
+    /* CSV: flatten grid cells — date column + per-column qty rows */
+    const cells = g.cells || {};
+    const rows = [['الخلية', 'القيمة']];
+    Object.entries(cells).forEach(([k, v]) => rows.push([k, v]));
+    downloadCsv(rows, `${g.sheetId || 'grid'}_${(g.periodKey || '').replace(/[^a-z0-9_]/gi, '')}.csv`);
+  }
+
+  function downloadReport(r) {
+    const rows = [['#', 'البيان', 'الكمية', 'السعر', 'الإجمالي']];
+    (r.rows || []).forEach((row, i) => rows.push([i + 1, row.label, row.qty, row.price, row.total]));
+    downloadCsv(rows, `${r.sheetId || 'report'}_${(r.periodKey || '').replace(/[^a-z0-9_]/gi, '')}.csv`);
+  }
+
+  function downloadCsv(rows, filename) {
+    const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  /* Open a printable window with the full grid (headers, data, totals)
+   * rebuilt from the sheet config + saved cells. */
+  function viewGrid(g) {
+    const sheet = SHEETS.find(s => s.id === g.sheetId);
+    const rawCells = g.cells || {};
+    const cells = sheet ? CellCodec.upgrade(rawCells, sheet) : rawCells;
+    const w = window.open('', '_blank');
+    if (!w) return;
+    w.document.open();
+    w.document.write(printDocStart('جدول محفوظ'));
+    w.document.close();
+
+    const head = w.document.createElement('div');
+    head.className = 'header-top';
+    head.innerHTML = `<div class="org-name">${esc(APP_CONFIG.hospitalName)}</div>
+      <div class="sheet-subtitle">${esc(g.periodKey || '')}</div>`;
+    w.document.body.appendChild(head);
+
+    const title = w.document.createElement('h2');
+    title.textContent = sheet ? sheet.title : g.sheetId;
+    w.document.body.appendChild(title);
+
+    const table = w.document.createElement('table');
+    table.className = 'waffle';
+
+    /* colgroup */
+    const cg = w.document.createElement('colgroup');
+    const dc = w.document.createElement('col'); dc.style.width = '60px'; cg.appendChild(dc);
+    if (sheet) {
+      sheet.depts.forEach(d => {
+        for (let i = 0; i < d.span; i++) {
+          const c = w.document.createElement('col');
+          c.style.width = d.finalSum ? '88px' : '36px';
+          cg.appendChild(c);
+        }
+      });
+    }
+    table.appendChild(cg);
+
+    /* header */
+    const thead = w.document.createElement('thead');
+    if (sheet) {
+      const deptRow = w.document.createElement('tr');
+      const dateHead = w.document.createElement('th');
+      dateHead.className = 'th-date'; dateHead.rowSpan = 2; dateHead.textContent = 'التاريخ';
+      deptRow.appendChild(dateHead);
+      sheet.depts.forEach(d => {
+        const th = w.document.createElement('th');
+        th.colSpan = d.span;
+        th.className = d.finalSum ? 'th-dept th-dept-final' : 'th-dept';
+        th.textContent = d.name;
+        deptRow.appendChild(th);
+      });
+      thead.appendChild(deptRow);
+      if (sheet.shifts) {
+        const shiftRow = w.document.createElement('tr');
+        const labels = sheet.shifts.flat
+          ? sheet.shifts.labels
+          : sheet.depts.flatMap(() => sheet.shifts.labels);
+        labels.forEach(label => {
+          const th = w.document.createElement('th');
+          th.className = 'th-shift'; th.textContent = label;
+          shiftRow.appendChild(th);
+        });
+        thead.appendChild(shiftRow);
+      }
+    }
+    table.appendChild(thead);
+
+    /* body: data rows, then computed totals / price / final rows */
+    const tbody = w.document.createElement('tbody');
+    const rowsCount = sheet ? sheet.rows : 19;
+    const colsCount = sheet ? sheet.depts.reduce((s, d) => s + d.span, 0) : 0;
+    const dataRows = rowsCount - 3;
+    const finalSumCol = sheet && sheet.depts.some(d => d.finalSum) ? colsCount - 1 : -1;
+    const totals = new Array(colsCount).fill(0);
+    for (let r = 1; r <= dataRows; r++) {
+      const tr = w.document.createElement('tr');
+      const dateCell = w.document.createElement('td');
+      dateCell.textContent = cells[`date${r}`] || '';
+      tr.appendChild(dateCell);
+      for (let c = 1; c <= colsCount; c++) {
+        const td = w.document.createElement('td');
+        const val = sheet ? CellCodec.get(cells, c, r) : (cells[`C${c}_${r}`] ?? cells[`C${c}${r}`] ?? '');
+        td.textContent = val;
+        if (c - 1 !== finalSumCol) totals[c - 1] += toNum(val);
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+    if (sheet) {
+      const prices = (cells.price && Array.isArray(cells.price)) ? cells.price : (sheet.prices || []);
+      const priceAt = c => {
+        const p = prices[c];
+        if (p === '' || p === undefined || p === null) return sheet.prices ? (sheet.prices[c] ?? '') : '';
+        return p;
+      };
+      const totalRow = w.document.createElement('tr');
+      totalRow.className = 'total-row';
+      const tl = w.document.createElement('td'); tl.textContent = 'الإجمالي';
+      totalRow.appendChild(tl);
+      for (let c = 1; c <= colsCount; c++) {
+        const td = w.document.createElement('td');
+        td.textContent = totals[c - 1] ? String(totals[c - 1]) : '';
+        totalRow.appendChild(td);
+      }
+      tbody.appendChild(totalRow);
+
+      const priceRow = w.document.createElement('tr');
+      const pl = w.document.createElement('td'); pl.textContent = 'السعر';
+      priceRow.appendChild(pl);
+      for (let c = 1; c <= colsCount; c++) {
+        const td = w.document.createElement('td');
+        td.textContent = String(priceAt(c - 1));
+        priceRow.appendChild(td);
+      }
+      tbody.appendChild(priceRow);
+
+      const finalRow = w.document.createElement('tr');
+      finalRow.className = 'total-row';
+      const fl = w.document.createElement('td'); fl.textContent = 'المجموع';
+      finalRow.appendChild(fl);
+      let grand = 0;
+      for (let c = 1; c <= colsCount; c++) {
+        const td = w.document.createElement('td');
+        if (c - 1 === finalSumCol) { finalRow.appendChild(td); continue; }
+        const val = totals[c - 1] * toNum(priceAt(c - 1));
+        td.textContent = val ? String(val) : '';
+        grand += val;
+        finalRow.appendChild(td);
+      }
+      if (finalSumCol >= 0) finalRow.children[finalSumCol + 1].textContent = grand ? String(grand) : '';
+      tbody.appendChild(finalRow);
+    }
+    table.appendChild(tbody);
+    w.document.body.appendChild(table);
+
+    w.focus();
+    setTimeout(() => w.print(), 300);
+  }
+
+  /* Open a printable invoice window for a saved report. */
+  function viewReport(r) {
+    const w = window.open('', '_blank');
+    if (!w) return;
+    w.document.open();
+    w.document.write(printDocStart('فاتوره محفوظة'));
+    w.document.close();
+
+    const head = w.document.createElement('div');
+    head.className = 'header-top';
+    head.innerHTML = `<div class="org-name">${esc(APP_CONFIG.invoiceOrgName)}</div>
+      <div class="sheet-subtitle">${esc(r.userName || '')}${r.createdAt ? ' • ' + esc(formatDate(r.createdAt)) : ''}</div>`;
+    w.document.body.appendChild(head);
+
+    const title = w.document.createElement('h2');
+    title.textContent = reportTitle(r);
+    w.document.body.appendChild(title);
+
+    const table = w.document.createElement('table');
+    const thead = w.document.createElement('thead');
+    thead.innerHTML = '<tr><th>م</th><th class="name">البيان</th><th>الكمية</th><th>السعر</th><th class="total">الإجمالي</th></tr>';
+    table.appendChild(thead);
+    const tbody = w.document.createElement('tbody');
+    (r.rows || []).forEach((row, i) => {
+      const tr = w.document.createElement('tr');
+      tr.innerHTML = `<td>${i + 1}</td><td class="name">${esc(row.label || '')}</td><td>${esc(row.qty ?? 0)}</td><td>${esc(row.price ?? 0)}</td><td class="total">${esc(row.total ?? 0)}</td>`;
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    const tfoot = w.document.createElement('tfoot');
+    tfoot.innerHTML = `<tr><td colspan="4">إجمالي الفاتوره</td><td>${esc(r.grandTotal ?? 0)}</td></tr>`;
+    table.appendChild(tfoot);
+    w.document.body.appendChild(table);
+
+    const sigs = w.document.createElement('div');
+    sigs.className = 'signatures';
+    ['مسؤول التغذية', 'المدير المالي', 'مدير المستشفى'].forEach(role => {
+      const d = w.document.createElement('div');
+      d.innerHTML = `<strong>${role}</strong>: ____________`;
+      sigs.appendChild(d);
+    });
+    w.document.body.appendChild(sigs);
+
+    w.focus();
+    setTimeout(() => w.print(), 300);
+  }
+
+  /* Shared print-window scaffolding (CSS + empty body). */
+  function printDocStart(title) {
+    return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${title}</title>
+<style>
+  @page { size: A4 landscape; margin: 8mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial; direction: rtl; margin: 0; padding: 0; color: #000; font-size: 9pt; }
+  .header-top { text-align: center; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 2px solid #1565c0; }
+  .header-top .org-name { font-size: 13pt; font-weight: 800; color: #0d47a1; }
+  .header-top .sheet-subtitle { font-size: 9pt; color: #334155; font-weight: 600; margin-top: 2px; }
+  h2 { text-align: center; font-size: 11pt; margin: 0 0 10px; color: #0d47a1; }
+  table { border-collapse: collapse; width: 100%; table-layout: fixed; page-break-inside: avoid; }
+  th, td { border: 1px solid #666; padding: 2px 4px; text-align: center; font-size: 8.5pt; height: 17px; overflow: hidden; }
+  th { background: #eef3f8; font-weight: bold; }
+  .th-dept { background: #1565c0 !important; color: #fff !important; font-weight: bold; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .th-dept-final { background: #0d47a1 !important; }
+  .th-shift { background: #e8f0fe !important; color: #1a73e8 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .th-date { background: #e3ecf7 !important; }
+  tr.total-row td { background: #d9e2f3 !important; font-weight: bold; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  td.name { text-align: right; font-weight: bold; }
+  td.total { background: #e8f5e9 !important; font-weight: bold; color: #1b5e20; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  tfoot td { background: #d9e2f3 !important; font-weight: bold; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .signatures { display: flex; justify-content: space-between; margin-top: 34px; font-size: 9pt; }
+</style></head><body></body></html>`;
+  }
+
+  async function deleteGrid(id) {
+    confirmDialog('حذف هذا الجدول المحفوظ؟', async () => {
+      try {
+        const ok = await Cloud.deleteGrid(id);
+        if (ok) {
+          try { if (window.Storage) Storage.deleteRecord(String(id).split('_')[0], id); } catch (_) { /* ignore */ }
+          setDataStatus('✅ تم حذف الجدول');
+          showSavedGrids();
+        } else {
+          setDataStatus('فشل الحذف: تعذر الحذف');
+        }
+      } catch (e) {
+        setDataStatus('فشل الحذف: ' + e.message);
+      }
+    });
+  }
+
+  async function deleteReport(id) {
+    confirmDialog('حذف هذه الفاتوره؟', async () => {
+      try {
+        await Cloud.deleteReport(id);
+        setDataStatus('✅ تم حذف الفاتوره');
+        showSavedReports();
+      } catch (e) {
+        setDataStatus('فشل الحذف: ' + e.message);
+      }
+    });
+  }
+
+  function closeSavedData() {
+    hideDeptFilters();
+    $('savedDataCard').style.display = 'none';
+    setDataStatus('');
+  }
+
+  /* search within the currently shown saved list */
+  function initSavedDataSearch() {
+    const input = $('savedDataSearch');
+    if (!input) return;
+    input.addEventListener('input', applySavedDataVisibility);
+  }
+
+  async function createUser() {
+    const name = $('newName').value.trim();
+    const password = $('newPassword').value;
+    const role = $('newRole').value;
+    if (!name || !password) { showMsg('الرجاء إدخال الاسم وكلمة المرور', 'error'); return; }
+    const normalized = String(name).trim().toLowerCase().replace(/[^a-z0-9\u0621-\u064A]/g, '');
+    if (!normalized) { showMsg('الاسم يجب أن يحتوي على حروف عربية أو إنجليزية أو أرقام', 'error'); return; }
+    const email = normalized + '@hospital.local';
+    if (users.some(u => u.email === email)) { showMsg('يوجد مستخدم بهذا الاسم بالفعل', 'error'); return; }
+
+    try {
+      const { uid } = await Auth.createUserAsAdmin(email, password, name);
+      const perms = role === 'admin'
+        ? Auth.fullPerms()
+        : (() => { const p = Auth.emptyPerms(); SHEETS.forEach(s => { p[s.id].read = true; }); p.page9 = p.page9 || {}; p.page9.read = true; p.page9.save = true; return p; })();
+      const s = await FirebaseInit.ready();
+      await s.F.setDoc(s.F.doc(s.db, 'users', uid), {
+        uid, name, email, role, status: 'active', permissions: perms,
+        createdAt: s.F.serverTimestamp()
+      });
+      showMsg('تم إنشاء المستخدم بنجاح', 'success');
+      $('newName').value = ''; $('newPassword').value = '';
+      loadUsers();
+    } catch (e) {
+      showMsg('فشل الإنشاء: ' + e.message, 'error');
+    }
+  }
+
+  async function changeOwnPassword() {
+    if (!FirebaseInit.isConfigured()) { showMsg('الوضع المحلي — لا كلمات مرور', 'error'); return; }
+    const cur = prompt('كلمة المرور الحالية:');
+    if (!cur) return;
+    const nw = prompt('كلمة المرور الجديدة (٦ أحرف على الأقل):');
+    if (!nw) return;
+    if (nw.length < 6) { showMsg('كلمة المرور قصيرة (٦ أحرف على الأقل)', 'error'); return; }
+    const res = await Auth.changePassword(cur, nw);
+    showMsg(res.ok ? 'تم تغيير كلمة المرور' : ('فشل التغيير: ' + res.error), res.ok ? 'success' : 'error');
+  }
+
+  async function showMessages() {
+    hideDeptFilters();
+    $('savedDataCard').style.display = 'block';
+    $('savedDataTitle').textContent = 'الرسائل الواردة';
+    setDataStatus('جاري التحميل...');
+    try {
+      const messages = await Cloud.listMessages();
+      renderMessages(messages);
+      setDataStatus(messages.length ? `${messages.length} رسالة` : 'لا توجد رسائل');
+    } catch (e) {
+      setDataStatus('فشل التحميل: ' + e.message);
+    }
+  }
+
+  function renderMessages(messages) {
+    const list = $('savedDataList');
+    if (!messages.length) {
+      list.innerHTML = '<div class="empty">لا توجد رسائل بعد.</div>';
+      return;
+    }
+    const ul = document.createElement('ul');
+    ul.className = 'user-list';
+    messages.forEach(m => {
+      const when = m.createdAt ? formatDate(m.createdAt) : '';
+      const li = document.createElement('li');
+      li.style.cursor = 'default';
+      li.style.alignItems = 'flex-start';
+      li.innerHTML = `
+        <div style="flex:1;min-width:0;">
+          <div class="user-name">${esc(m.name)} — <span style="font-weight:400;color:#64748b;">${esc(m.email)}</span></div>
+          <div class="user-meta" style="white-space:pre-wrap;word-break:break-word;">${esc(m.message)}</div>
+          <div class="user-meta">${esc(when)}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <a class="btn btn-sm" href="mailto:${esc(m.email)}">↩️ رد</a>
+          <button class="btn btn-sm btn-danger" data-delmsg="${esc(m.id)}">🗑️</button>
+        </div>`;
+      li.querySelector('[data-delmsg]').onclick = () => removeMessage(m.id);
+      ul.appendChild(li);
+    });
+    list.replaceChildren(ul);
+  }
+
+  async function removeMessage(id) {
+    confirmDialog('حذف هذه الرسالة؟', async () => {
+      const ok = await Cloud.deleteMessage(id);
+      setDataStatus(ok ? '✅ تم حذف الرسالة' : '❌ فشل الحذف');
+      showMessages();
+    });
+  }
+
+  async function exportAllData() {
+    setDataStatus('جاري التصدير...');
+    try {
+      const payload = await Cloud.exportAll();
+      if (!payload) { setDataStatus('الوضع المحلي — لا بيانات سحابية'); return; }
+      const total = Object.values(payload.collections).reduce((s, arr) => s + arr.length, 0);
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `aga-backup_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      const errs = Object.keys((payload.meta && payload.meta.errors) || {});
+      setDataStatus(`✅ تم تصدير ${total} مستند` + (errs.length ? ` (تعذّر: ${errs.join('، ')})` : ''));
+    } catch (e) {
+      setDataStatus('فشل التصدير: ' + e.message);
+    }
+  }
+
+  function importData() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'application/json,.json';
+    input.onchange = async () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      if (!confirm('سيتم دمج بيانات الملف مع البيانات الحالية (بدون حذف). متابعة؟')) return;
+      setDataStatus('جاري الاستيراد...');
+      try {
+        const payload = JSON.parse(await file.text());
+        const res = await Cloud.importAll(payload);
+        if (!res.ok) { setDataStatus('فشل الاستيراد: ' + (res.error || '')); return; }
+        const summary = Object.entries(res.counts).map(([k, v]) => `${k}: ${v}`).join('، ');
+        setDataStatus('✅ تم الاستيراد — ' + summary);
+      } catch (e) {
+        setDataStatus('فشل الاستيراد: ' + e.message);
+      }
+    };
+    input.click();
+  }
+
+  return { loadUsers, renderUserList, createUser, saveUser, deleteUser, cancelEdit, openEditor, showLoading, showMsg, $, showSavedGrids, showSavedReports, closeSavedData, initSavedDataSearch, viewGrid, viewReport, changeOwnPassword, showMessages, showDailyForms, showDailyFormRequests, exportAllData, importData };
+})();
+
+(async () => {
+  admin.showLoading(true);
+  /* Watchdog: never leave the spinner running forever on a stalled
+   * network call — surface an error the admin can act on. */
+  const watchdog = setTimeout(() => {
+    const el = document.getElementById('loading');
+    if (el && el.style.display !== 'none') {
+      admin.showLoading(false);
+      admin.showMsg('تجاوز وقت التحميل — تحقق من الاتصال بالإنترنت ثم أعد تحميل الصفحة', 'error');
+    }
+  }, 15000);
+  sdk = await FirebaseInit.ready();
+  auth = sdk ? sdk.auth : null;
+  db = sdk ? sdk.db : null;
+  const user = await FirebaseInit.currentUser();
+  /* No admin yet → setup screen (before login) */
+  if (!user) {
+    if (await Auth.guardBootstrap()) return;
+    window.location.href = 'auth.html';
+    return;
+  }
+  try {
+    const data = await Cloud.getUserDoc(user.uid);
+    if (!data) { await Auth.signOut(); window.location.href = 'auth.html'; return; }
+    if (data.role !== 'admin') { alert('غير مسموح بدخول لوحة المسؤولين'); window.location.href = 'index.html'; return; }
+    if (data.status === 'disabled') { await Auth.signOut(); alert('الحساب معطل'); window.location.href = 'auth.html'; return; }
+    admin.$('currentUserDisplay').textContent = 'مرحباً، ' + (data.name || data.email) + ' (المسؤول)';
+    await admin.loadUsers();
+    admin.initSavedDataSearch();
+    clearTimeout(watchdog);
+  } catch (e) {
+    console.error(e);
+    clearTimeout(watchdog);
+    admin.showLoading(false);
+  }
+})();
+</script>
+</body>
+</html>

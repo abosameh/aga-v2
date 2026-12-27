@@ -6,7 +6,7 @@
   <title>طلب وإذن صرف - إذن صرف - نظام مخزن المستلزمات الطبية</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&family=Traditional+Arabic&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700&family=Noto+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <style>
     /* Print layout for the issue voucher (from 1.html) */
@@ -162,6 +162,36 @@
       box-sizing: border-box;
     }
 
+    .issue-combo { position: relative; }
+    .issue-item-search {
+      width: 100%;
+      min-width: 0;
+      padding: 4px;
+      font-size: 13px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      box-sizing: border-box;
+      font-family: inherit;
+    }
+    .issue-item-search:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,.2); }
+    .issue-combo-list {
+      position: absolute;
+      top: calc(100% + 2px);
+      right: 0;
+      left: 0;
+      max-height: 220px;
+      overflow-y: auto;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      box-shadow: 0 8px 24px rgba(15,23,42,.18);
+      z-index: 60;
+      text-align: right;
+    }
+    .issue-combo-item { padding: 6px 10px; font-size: 13px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .issue-combo-item:hover, .issue-combo-item.combo-active { background: #dbeafe; }
+    .issue-combo-empty { padding: 8px 10px; font-size: 13px; color: #64748b; }
+
     .signatures {
       display: flex;
       justify-content: space-between;
@@ -218,12 +248,23 @@
       background: #f8fafc;
       padding: 12px;
       text-align: center;
+      overflow: hidden;
     }
 
     .invoice-image-box img {
       max-width: 100%;
       max-height: 480px;
       object-fit: contain;
+      transition: transform 0.15s ease;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .invoice-image-box img:active {
+      cursor: grabbing;
+      transition: none;
     }
 
     @media print {
@@ -261,8 +302,8 @@
     <div class="navbar-brand">
       <div class="navbar-brand-icon">🏥</div>
       <div>
-        <div style="font-weight:700; color:var(--primary-color);">مستشفى أجا النموذجي</div>
-        <div style="font-size:0.75rem; color:var(--text-secondary);">طلب وإذن صرف</div>
+        <div style="font-weight:700; color:var(--color-primary);">مستشفى أجا النموذجي</div>
+        <div style="font-size:0.75rem; color:var(--color-muted-foreground);">طلب وإذن صرف</div>
       </div>
     </div>
     <ul class="navbar-nav">
@@ -274,6 +315,7 @@
     </ul>
     <div class="navbar-actions">
       <button class="btn-icon" title="القائمة">☰</button>
+      <button class="btn btn-outline btn-sm admin-panel-btn" id="admin-panel-btn" type="button" title="لوحة الإدارة" onclick="location.href='admin.html'">👤 <span class="admin-panel-name">الإدارة</span></button>
       <button class="mobile-menu-toggle" id="mobile-menu-toggle">
         <span></span><span></span><span></span>
       </button>
@@ -345,7 +387,7 @@
           </div>
 
           <div class="header-center">
-            <h1>طلب وإذن صرف</h1>
+            <h1> إذن اضافة</h1>
             <div style="margin-top:8px; text-align:center;">
               <div style="font-size:13px; color:#333; margin-bottom:4px;">رقم الشطب</div>
               <span class="line-input" id="shatb-no-input" contenteditable="true" style="width:40px; height:40px; line-height:40px; border-radius:50%; border:1px solid #000; text-align:center; display:inline-block; font-weight:bold; font-size:14px;"></span>
@@ -418,6 +460,15 @@
             <button type="button" class="btn btn-outline" id="btn-remove-pic" onclick="removeInvoicePic()" style="display:none;">إزالة الصورة</button>
             <button type="button" class="btn btn-outline" onclick="printOriginalPic()">🖨 طباعة الصورة الأصلية</button>
           </div>
+          <div id="invoice-image-controls" style="margin-top:0.75rem; display:none; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-rotate-left">↺ تدوير يسار</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-rotate-right">تدوير يمين ↻</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-zoom-out">➖ تصغير</button>
+            <span id="invoice-image-zoom-label" style="font-weight:700; min-width:52px; text-align:center;">100%</span>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-zoom-in">➕ تكبير</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-reset-view">⟲ إعادة ضبط</button>
+            <span style="color:var(--text-secondary); font-size:0.85rem;">اسحب الصورة للتحريك · عجلة الفأرة للتكبير</span>
+          </div>
         </div>
       </div>
     </div>
@@ -425,7 +476,14 @@
 
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="js/app.js?v=3"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/app.js?v=4"></script>
+  <script src="js/firestore-sync.js"></script>
+  <script src="js/admin-panel-btn.js"></script>
   <script>
     function closeModal(id) {
       const m = document.getElementById(id);
@@ -574,10 +632,24 @@
         const td = document.createElement("td");
         td.className = cls;
         if (cls === "col-name") {
+          const combo = document.createElement("div");
+          combo.className = "issue-combo";
+          const searchInput = document.createElement("input");
+          searchInput.type = "text";
+          searchInput.className = "issue-item-search";
+          searchInput.placeholder = "ابحث عن صنف...";
+          searchInput.autocomplete = "off";
           const select = document.createElement("select");
           select.className = "issue-item-select";
+          select.style.display = "none";
           select.innerHTML = issueItemOptions();
-          td.appendChild(select);
+          const list = document.createElement("div");
+          list.className = "issue-combo-list";
+          list.style.display = "none";
+          combo.appendChild(searchInput);
+          combo.appendChild(select);
+          combo.appendChild(list);
+          td.appendChild(combo);
         } else {
           td.contentEditable = "true";
         }
@@ -595,13 +667,113 @@
       row.children[8].textContent = (qty * price).toFixed(2);
     }
 
+    function normalizeComboText(s) {
+      return String(s || '')
+        .replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c))
+        .replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c))
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ى/g, 'ي')
+        .replace(/ة/g, 'ه')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+    }
+
+    function syncComboInput(select) {
+      const combo = select.closest(".issue-combo");
+      if (!combo) return;
+      const input = combo.querySelector(".issue-item-search");
+      const opt = select.options[select.selectedIndex];
+      if (input) input.value = select.value && opt ? opt.text : '';
+    }
+
+    function closeComboList(select) {
+      const combo = select.closest(".issue-combo");
+      const list = combo && combo.querySelector(".issue-combo-list");
+      if (list) list.style.display = "none";
+    }
+
+    function openComboList(select) {
+      const combo = select.closest(".issue-combo");
+      if (!combo) return;
+      const input = combo.querySelector(".issue-item-search");
+      const list = combo.querySelector(".issue-combo-list");
+      const query = normalizeComboText(input.value);
+      list.innerHTML = '';
+      let firstItem = null;
+      Array.from(select.options).forEach(opt => {
+        if (!opt.value) return;
+        if (query && !normalizeComboText(opt.text).includes(query)) return;
+        const div = document.createElement("div");
+        div.className = "issue-combo-item";
+        div.textContent = opt.text;
+        div.dataset.value = opt.value;
+        div.addEventListener("mousedown", e => {
+          e.preventDefault();
+          select.value = opt.value;
+          syncComboInput(select);
+          closeComboList(select);
+          if (select.onchange) select.onchange.call(select);
+          input.focus();
+        });
+        list.appendChild(div);
+        if (!firstItem) firstItem = div;
+      });
+      if (!list.children.length) {
+        const empty = document.createElement("div");
+        empty.className = "issue-combo-empty";
+        empty.textContent = "لا توجد أصناف مطابقة";
+        list.appendChild(empty);
+      } else if (firstItem) {
+        firstItem.classList.add("combo-active");
+      }
+      list.style.display = "block";
+    }
+
     function populateIssueDropdowns() {
       document.querySelectorAll(".issue-item-select").forEach(select => {
         const currentValue = select.value;
         select.innerHTML = issueItemOptions();
         if (currentValue) select.value = currentValue;
+        syncComboInput(select);
+
+        const combo = select.closest(".issue-combo");
+        const comboInput = combo && combo.querySelector(".issue-item-search");
+        if (comboInput) {
+          comboInput.onfocus = () => openComboList(select);
+          comboInput.oninput = () => {
+            const opt = select.options[select.selectedIndex];
+            if (!opt || normalizeComboText(comboInput.value) !== normalizeComboText(opt.text)) {
+              select.value = '';
+            }
+            openComboList(select);
+          };
+          comboInput.onblur = () => setTimeout(() => closeComboList(select), 150);
+          comboInput.onkeydown = e => {
+            const list = combo.querySelector(".issue-combo-list");
+            const items = Array.from(list.querySelectorAll(".issue-combo-item"));
+            const activeIdx = items.findIndex(el => el.classList.contains("combo-active"));
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              if (!items.length) return;
+              const nextIdx = e.key === "ArrowDown"
+                ? Math.min(items.length - 1, activeIdx + 1)
+                : Math.max(0, activeIdx - 1);
+              items.forEach(el => el.classList.remove("combo-active"));
+              items[nextIdx].classList.add("combo-active");
+              items[nextIdx].scrollIntoView({ block: "nearest" });
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              const target = items[activeIdx] || items[0];
+              if (target) target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+            } else if (e.key === "Escape") {
+              closeComboList(select);
+            }
+          };
+        }
 
         select.onchange = function () {
+          syncComboInput(this);
           const itemId = this.value;
           const items = loadIssueItems();
           const item = items.find(it => it.id === itemId);
@@ -636,6 +808,10 @@
     /* ---------- Supplier invoice: fields 1-10 ---------- */
     let loadedInvoiceId = null;
     let invoiceImageData = '';
+    let invoiceImgRotation = 0;
+    let invoiceImgScale = 1;
+    let invoiceImgPanX = 0;
+    let invoiceImgPanY = 0;
 
     function readInvoices() {
       try { return JSON.parse(localStorage.getItem('med_inv_invoices') || '[]'); }
@@ -673,7 +849,43 @@
       if (loadedInvoiceId) sel.value = loadedInvoiceId;
     }
 
-    function buildInvoiceFromForm() {
+    function getEditedInvoiceImageData() {
+      return new Promise(resolve => {
+        if (!invoiceImageData) { resolve(''); return; }
+        const rotation = ((invoiceImgRotation % 360) + 360) % 360;
+        const isEdited = rotation !== 0 || invoiceImgScale !== 1 || invoiceImgPanX !== 0 || invoiceImgPanY !== 0;
+        if (!isEdited) { resolve(invoiceImageData); return; }
+        const preview = document.getElementById('invoice-image-preview');
+        const displayW = preview && preview.clientWidth ? preview.clientWidth : 0;
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const sourceW = img.naturalWidth;
+            const sourceH = img.naturalHeight;
+            const swap = rotation === 90 || rotation === 270;
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(swap ? sourceH : sourceW));
+            canvas.height = Math.max(1, Math.round(swap ? sourceW : sourceH));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            const ratio = displayW > 0 ? sourceW / displayW : 1;
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            ctx.rotate(rotation * Math.PI / 180);
+            ctx.scale(invoiceImgScale, invoiceImgScale);
+            ctx.translate(invoiceImgPanX * ratio, invoiceImgPanY * ratio);
+            ctx.drawImage(img, -sourceW / 2, -sourceH / 2);
+            resolve(canvas.toDataURL('image/jpeg', 0.85));
+          } catch (e) {
+            resolve(invoiceImageData);
+          }
+        };
+        img.onerror = () => resolve(invoiceImageData);
+        img.src = invoiceImageData;
+      });
+    }
+
+    async function buildInvoiceFromForm() {
       const permisoNo = fieldText('permiso-no-input');
       if (!permisoNo) { alert('يرجى إدخال رقم الإذن بجانب "رقم الإذن:"'); return null; }
       const supplierSelect = document.getElementById('store-select');
@@ -698,6 +910,7 @@
       const leftDateEl = document.getElementById('issue-date-input2');
       const date = leftDateEl && leftDateEl.value.trim() ? toWesternDigits(leftDateEl.value.trim()) : new Date().toISOString().split('T')[0];
       const reqDateEl = document.getElementById('issue-date-input');
+      const editedImageData = await getEditedInvoiceImageData();
       return {
         invoiceNo: permisoNo,
         supplier: supplierOpt ? supplierOpt.text : '',
@@ -711,14 +924,14 @@
         sndNo: fieldText('snd-no-input'),
         items: items,
         totalAmount: items.reduce((sum, it) => sum + it.total, 0),
-        image: invoiceImageData || '',
+        image: editedImageData || '',
         type: 'invoice',
         user: 'المسؤول النظام'
       };
     }
 
-    function saveInvoiceForm() {
-      const invoice = buildInvoiceFromForm();
+    async function saveInvoiceForm() {
+      const invoice = await buildInvoiceFromForm();
       if (!invoice) return;
       const invoices = readInvoices();
       if (invoices.some(inv => inv.invoiceNo === invoice.invoiceNo)) {
@@ -740,9 +953,9 @@
       alert('تم حفظ الإذن بنجاح. رقم الإذن: ' + invoice.invoiceNo + '\nستظهر الكميات (الكمية المنصرفة) في صفحة الأصناف تحت "الكميات المضافة".');
     }
 
-    function updateInvoiceForm() {
+    async function updateInvoiceForm() {
       if (!loadedInvoiceId) { alert('اختر إذنًا محفوظًا من القائمة أولًا، ثم اضغط "تحديث".'); return; }
-      const invoice = buildInvoiceFromForm();
+      const invoice = await buildInvoiceFromForm();
       if (!invoice) return;
       const invoices = readInvoices();
       const index = invoices.findIndex(inv => inv.id === loadedInvoiceId);
@@ -834,22 +1047,89 @@
       savePage2StateToLocalStorage();
     }
 
+    function applyInvoicePicTransform() {
+      const img = document.getElementById('invoice-image-preview');
+      const label = document.getElementById('invoice-image-zoom-label');
+      if (img) img.style.transform = 'rotate(' + invoiceImgRotation + 'deg) scale(' + invoiceImgScale + ') translate(' + invoiceImgPanX + 'px, ' + invoiceImgPanY + 'px)';
+      if (label) label.textContent = Math.round(invoiceImgScale * 100) + '%';
+    }
+
+    function resetInvoicePicView() {
+      invoiceImgRotation = 0;
+      invoiceImgScale = 1;
+      invoiceImgPanX = 0;
+      invoiceImgPanY = 0;
+      applyInvoicePicTransform();
+    }
+
     function renderInvoicePic() {
       const img = document.getElementById('invoice-image-preview');
       const placeholder = document.getElementById('invoice-image-placeholder');
       const removeBtn = document.getElementById('btn-remove-pic');
+      const controls = document.getElementById('invoice-image-controls');
+      resetInvoicePicView();
       if (invoiceImageData) {
         img.src = invoiceImageData;
         img.style.display = 'block';
         placeholder.style.display = 'none';
         removeBtn.style.display = '';
+        if (controls) controls.style.display = 'flex';
       } else {
         img.removeAttribute('src');
         img.style.display = 'none';
         placeholder.style.display = '';
         removeBtn.style.display = 'none';
+        if (controls) controls.style.display = 'none';
       }
     }
+
+    document.getElementById('btn-rotate-left').addEventListener('click', () => {
+      invoiceImgRotation -= 90;
+      applyInvoicePicTransform();
+    });
+    document.getElementById('btn-rotate-right').addEventListener('click', () => {
+      invoiceImgRotation += 90;
+      applyInvoicePicTransform();
+    });
+    document.getElementById('btn-zoom-in').addEventListener('click', () => {
+      invoiceImgScale = Math.min(5, invoiceImgScale * 1.25);
+      applyInvoicePicTransform();
+    });
+    document.getElementById('btn-zoom-out').addEventListener('click', () => {
+      invoiceImgScale = Math.max(0.25, invoiceImgScale / 1.25);
+      applyInvoicePicTransform();
+    });
+    document.getElementById('btn-reset-view').addEventListener('click', resetInvoicePicView);
+
+    const invoicePicImg = document.getElementById('invoice-image-preview');
+    invoicePicImg.addEventListener('wheel', e => {
+      if (!invoiceImageData) return;
+      e.preventDefault();
+      invoiceImgScale = Math.min(5, Math.max(0.25, invoiceImgScale * (e.deltaY < 0 ? 1.1 : 0.9)));
+      applyInvoicePicTransform();
+    }, { passive: false });
+
+    let invoicePicDragging = false;
+    let invoicePicLastX = 0;
+    let invoicePicLastY = 0;
+    invoicePicImg.addEventListener('pointerdown', e => {
+      if (!invoiceImageData) return;
+      invoicePicDragging = true;
+      invoicePicLastX = e.clientX;
+      invoicePicLastY = e.clientY;
+      invoicePicImg.setPointerCapture(e.pointerId);
+    });
+    invoicePicImg.addEventListener('pointermove', e => {
+      if (!invoicePicDragging) return;
+      invoiceImgPanX += e.clientX - invoicePicLastX;
+      invoiceImgPanY += e.clientY - invoicePicLastY;
+      invoicePicLastX = e.clientX;
+      invoicePicLastY = e.clientY;
+      applyInvoicePicTransform();
+    });
+    ['pointerup', 'pointercancel'].forEach(evt => {
+      invoicePicImg.addEventListener(evt, () => { invoicePicDragging = false; });
+    });
 
     function removeInvoicePic() {
       invoiceImageData = '';
@@ -886,8 +1166,28 @@
       if (!invoiceImageData) { alert('لا توجد صورة أصل لهذا الإذن. ارفع الصورة أولًا.'); return; }
       const w = window.open('', '_blank');
       if (!w) { alert('تعذّر فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة ثم حاول مرة أخرى.'); return; }
-      w.document.write('<!DOCTYPE html><html dir="rtl"><head><title>صورة الأصل</title><style>body{margin:0}img{width:100%;height:auto}</style></head><body><img src="' + invoiceImageData + '" onload="window.print()"></body></html>');
-      w.document.close();
+      const rotation = ((invoiceImgRotation % 360) + 360) % 360;
+      const writePrintPage = (src) => {
+        w.document.write('<!DOCTYPE html><html dir="rtl"><head><title>صورة الأصل</title><style>body{margin:0}img{width:100%;height:auto}</style></head><body><img src="' + src + '" onload="window.print()"></body></html>');
+        w.document.close();
+      };
+      if (rotation === 0) {
+        writePrintPage(invoiceImageData);
+        return;
+      }
+      const tmpImg = new Image();
+      tmpImg.onload = () => {
+        const canvas = document.createElement('canvas');
+        const swap = rotation === 90 || rotation === 270;
+        canvas.width = swap ? tmpImg.height : tmpImg.width;
+        canvas.height = swap ? tmpImg.width : tmpImg.height;
+        const ctx = canvas.getContext('2d');
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate(rotation * Math.PI / 180);
+        ctx.drawImage(tmpImg, -tmpImg.width / 2, -tmpImg.height / 2);
+        writePrintPage(canvas.toDataURL('image/jpeg', 0.9));
+      };
+      tmpImg.src = invoiceImageData;
     }
 
     refreshSavedInvoiceSelect();

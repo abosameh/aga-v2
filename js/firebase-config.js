@@ -1,33 +1,35 @@
-/* ==========================================================================
-   Firebase Configuration Placeholder
-   Replace with your actual Firebase project config from the Firebase Console.
-   To enable: uncomment the initialization code and add your config object.
-   ========================================================================== */
+(function () {
+  const firebaseConfig = {
+    apiKey: 'AIzaSyCpSzW0ouPcPa03lUXQ6FJ2e7_f_z9QTVU',
+    authDomain: 'medical-inventory-aga.firebaseapp.com',
+    projectId: 'medical-inventory-aga',
+    storageBucket: 'medical-inventory-aga.firebasestorage.app',
+    messagingSenderId: '89475791552',
+    appId: '1:89475791552:web:5a48ca93e5c90914a0cb25'
+  };
 
-// Example config structure (replace with your own values):
-// const firebaseConfig = {
-//   apiKey: "YOUR_API_KEY",
-//   authDomain: "your-project.firebaseapp.com",
-//   projectId: "your-project",
-//   storageBucket: "your-project.appspot.com",
-//   messagingSenderId: "YOUR_SENDER_ID",
-//   appId: "YOUR_APP_ID"
-// };
+  const configured = !!(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId);
 
-// Initialize Firebase (when SDK is added via <script> tag):
-// if (typeof firebase !== 'undefined') {
-//   firebase.initializeApp(firebaseConfig);
-//   const db = firebase.firestore();
-//   window.FirebaseDB = db;
-// }
+  window.FirebaseConfig = {
+    enabled: false,
+    config: firebaseConfig,
+    collections: {
+      items: 'items',
+      movements: 'movements',
+      stocktakes: 'stocktakes',
+      invoices: 'invoices',
+      requisitions: 'requisitions',
+      users: 'users'
+    }
+  };
 
-// Export placeholder for future integration
-window.FirebaseConfig = {
-  enabled: false,
-  collections: {
-    items: 'items',
-    movements: 'movements',
-    stocktakes: 'stocktakes',
-    users: 'users'
+  if (!configured || typeof firebase === 'undefined') return;
+
+  try {
+    firebase.initializeApp(firebaseConfig);
+    window.FirebaseDB = firebase.firestore();
+    window.FirebaseConfig.enabled = true;
+  } catch (error) {
+    console.error('Firebase init failed:', error);
   }
-};
+})();

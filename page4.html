@@ -6,7 +6,7 @@
   <title>تتبع الأصناف الشهرية - دورة المخزون</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700<link href="https://fonts.googleapis.com/css2?family=Cairo:family=Noto+Sans:wght@300;400;500;700<link href="https://fonts.googleapis.com/css2?family=Cairo:display=swap" rel="stylesheet">wght@300;400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <style>
     /* ===== Cycle Inventory Page Styles ===== */
@@ -184,8 +184,8 @@
     <div class="navbar-brand">
       <div class="navbar-brand-icon">🏥</div>
       <div>
-        <div style="font-weight:700; color:var(--primary-color);">مستشفى أجا النموذجي</div>
-        <div style="font-size:0.75rem; color:var(--text-secondary);">تتبع الأصناف الشهرية</div>
+        <div style="font-weight:700; color:var(--color-primary);">مستشفى أجا النموذجي</div>
+        <div style="font-size:0.75rem; color:var(--color-muted-foreground);">تتبع الأصناف الشهرية</div>
       </div>
     </div>
     <ul class="navbar-nav">
@@ -198,6 +198,7 @@
     </ul>
     <div class="navbar-actions">
       <button class="btn-icon" title="القائمة">☰</button>
+      <button class="btn btn-outline btn-sm admin-panel-btn" id="admin-panel-btn" type="button" title="لوحة الإدارة" onclick="location.href='admin.html'">👤 <span class="admin-panel-name">الإدارة</span></button>
       <button class="mobile-menu-toggle" id="mobile-menu-toggle">
         <span></span><span></span><span></span>
       </button>
@@ -232,7 +233,7 @@
       <div class="page-header">
         <div>
           <h1><span class="icon">🔄</span> دورة المخزون الشهرية</h1>
-          <p style="color:var(--text-secondary); font-size:0.9rem; margin-top:0.25rem;">تتبع حركة كل أصناف شهرياً: الرصيد في بداية الشهر، إجمالي الإدخالات، إجمالي الإخراجات، والرصيد في نهاية الشهر.</p>
+          <p style="color:var(--color-muted-foreground); font-size:0.9rem; margin-top:0.25rem;">تتبع حركة كل أصناف شهرياً: الرصيد في بداية الشهر، إجمالي الإدخالات، إجمالي الإخراجات، والرصيد في نهاية الشهر.</p>
         </div>
         <div class="page-actions">
           <button class="btn btn-primary" id="btn-add-movement-cycle">➕ إضافة حركة جديدة</button>
@@ -353,7 +354,14 @@
 
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="js/app.js?v=3"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/app.js?v=4"></script>
+  <script src="js/firestore-sync.js"></script>
+  <script src="js/admin-panel-btn.js"></script>
   <script>
     // Toggle add movement form
     function toggleAddMovementForm() {
@@ -490,14 +498,81 @@
       if (!item) return;
 
       const summary = dm.getMonthlySummary(itemId, cycleCtrl.selectedYear, cycleCtrl.selectedMonth);
-      const movs = summary.movements;
+      const year = cycleCtrl.selectedYear;
+      const month = cycleCtrl.selectedMonth;
+      const movs = [];
+
+      function parseDetailDate(value) {
+        if (!value) return null;
+        const dmy = String(value).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+        if (dmy) return new Date(+dmy[3], +dmy[2] - 1, +dmy[1]);
+        const d = new Date(value);
+        return isNaN(d) ? null : d;
+      }
+
+      dm.getInvoices().forEach(inv => {
+        const invDate = (dm._invoiceDate ? dm._invoiceDate(inv) : null) || parseDetailDate(inv.createdAt);
+        if (!invDate || invDate.getFullYear() !== year || invDate.getMonth() + 1 !== month) return;
+        (inv.items || []).forEach(line => {
+          if (line.itemId === itemId || line.itemName === item.name) {
+            const qty = parseInt(line.quantity, 10) || 0;
+            if (qty <= 0) return;
+            movs.push({
+              displayDate: ui.formatDate(invDate),
+              sortDate: invDate,
+              party: inv.supplier || inv.storeName || inv.store || '',
+              reason: inv.invoiceNo || '',
+              writeOffNumber: inv.shatbNo || '-',
+              type: 'in',
+              quantity: qty
+            });
+          }
+        });
+      });
+
+      let requisitions = [];
+      try { requisitions = JSON.parse(localStorage.getItem('med_inv_requisitions') || '[]'); } catch (e) { requisitions = []; }
+      requisitions.forEach(req => {
+        const ym = dm._requisitionYearMonth ? dm._requisitionYearMonth(req) : null;
+        if (!ym || ym.y !== year || ym.mo !== month) return;
+        (req.rows || []).forEach(row => {
+          if (row.itemId === itemId || row.name === item.name) {
+            const qty = parseInt(row.dispensed, 10) || 0;
+            if (qty <= 0) return;
+            const reqDate = parseDetailDate(req.dateDisplay) || parseDetailDate(req.createdAt);
+            movs.push({
+              displayDate: req.dateDisplay || (reqDate ? ui.formatDate(reqDate) : ''),
+              sortDate: reqDate || new Date(year, month - 1, 1),
+              party: req.toDepartment || req.from || '',
+              reason: req.permisoNo || '',
+              writeOffNumber: '-',
+              type: 'out',
+              quantity: qty
+            });
+          }
+        });
+      });
+
+      summary.movements.forEach(m => {
+        movs.push({
+          displayDate: ui.formatDate(m.date),
+          sortDate: parseDetailDate(m.date) || new Date(year, month - 1, 1),
+          party: m.user || '',
+          reason: m.reason || '',
+          writeOffNumber: m.writeOffNumber || '-',
+          type: m.type,
+          quantity: m.quantity
+        });
+      });
+
+      movs.sort((a, b) => a.sortDate - b.sortDate);
 
       // Build detail HTML
       const detailHtml = `
         <div class="card">
           <div class="card-header">
             <span class="card-title">تفاصيل الصنف - ${ui.escapeHtml(item.name)}</span>
-            <button class="btn btn-secondary btn-sm" onclick="this.closest('.card').remove()">إغلاق</button>
+            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('item-detail-container')?.remove()">إغلاق</button>
           </div>
           <div class="card-body" style="padding:0;">
             <div class="table-container">
@@ -528,20 +603,20 @@
               <thead>
                 <tr>
                   <th style="width:15%;">التاريخ</th>
-                  <th style="width:10%;">الجهة الموردة</th>
+                  <th style="width:20%;">الجهة الموردة / الجهة الطالبة</th>
                   <th>رقم الإذن</th>
-                  <th style="width:8%;">رقم الشطب</th>
-                  <th style="width:8%;">النوع</th>
-                  <th style="width:8%;"></th>
+                  <th style="width:10%;">رقم الشطب</th>
+                  <th style="width:10%;">النوع</th>
+                  <th style="width:10%;">الكمية</th>
                 </tr>
               </thead>
               <tbody>
                 ${movs.length === 0
-                  ? '<tr><td colspan="6" style="text-align:center; color:var(--text-secondary); padding:2rem;">لا توجد حركات لهذا الشهر</td></tr>'
+                  ? '<tr><td colspan="6" style="text-align:center; color:var(--color-muted-foreground); padding:2rem;">لا توجد حركات لهذا الشهر</td></tr>'
                   : movs.map(m => `
                     <tr>
-                      <td style="width:15%;">${localStorage.getItem('page2_date2') || ui.formatDate(m.date)}</td>
-                      <td style="width:10%;">${localStorage.getItem('page2_store_name') || ui.escapeHtml(m.user)}</td>
+                      <td style="width:15%;">${ui.escapeHtml(m.displayDate)}</td>
+                      <td style="width:20%;">${ui.escapeHtml(m.party)}</td>
                       <td>${ui.escapeHtml(m.reason)}</td>
                       <td>${ui.escapeHtml(m.writeOffNumber || '-')}</td>
                       <td>${m.type === 'in' ? 'إدخال' : 'إخراج'}</td>
@@ -555,7 +630,10 @@
         </div>
       `;
 
+      const existingDetail = document.getElementById('item-detail-container');
+      if (existingDetail) existingDetail.remove();
       const detailContainer = document.createElement('div');
+      detailContainer.id = 'item-detail-container';
       detailContainer.innerHTML = detailHtml;
       document.querySelector('.container').insertBefore(detailContainer, document.querySelector('.card'));
       detailContainer.scrollIntoView({ behavior: 'smooth' });

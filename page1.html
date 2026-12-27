@@ -6,7 +6,7 @@
   <title>إدارة الأصناف - نظام مخزن المستلزمات الطبية</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700&family=Noto+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-type="items">
@@ -16,8 +16,8 @@
     <div class="navbar-brand">
       <div class="navbar-brand-icon">🏥</div>
       <div>
-        <div style="font-weight:700; color:var(--primary-color);">مستشفى أجا النموذجي</div>
-        <div style="font-size:0.75rem; color:var(--text-secondary);">إدارة الأصناف</div>
+        <div style="font-weight:700; color:var(--color-primary);">مستشفى أجا النموذجي</div>
+        <div style="font-size:0.75rem; color:var(--color-muted-foreground);">إدارة الأصناف</div>
       </div>
     </div>
     <ul class="navbar-nav">
@@ -32,6 +32,7 @@
       <button class="btn-icon" title="القائمة">
         ☰
       </button>
+      <button class="btn btn-outline btn-sm admin-panel-btn" id="admin-panel-btn" type="button" title="لوحة الإدارة" onclick="location.href='admin.html'">👤 <span class="admin-panel-name">الإدارة</span></button>
       <button class="mobile-menu-toggle" id="mobile-menu-toggle">
         <span></span><span></span><span></span>
       </button>
@@ -78,6 +79,15 @@
 
       <!-- Expiry Alert Banner -->
       <div id="expiry-alert-banner" style="display:none; padding:1rem; margin:1rem 0; border-radius:var(--radius); background:var(--warning-light); border:1px solid var(--warning-color); color:#85640d;"></div>
+
+      <!-- Department Filter -->
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:1rem;" id="dept-filters">
+        <button type="button" class="btn btn-primary btn-sm dept-filter-btn" data-dept="الكل">الكل (<span class="dept-count">0</span>)</button>
+        <button type="button" class="btn btn-outline btn-sm dept-filter-btn" data-dept="المستلزمات">📦 المستلزمات (<span class="dept-count">0</span>)</button>
+        <button type="button" class="btn btn-outline btn-sm dept-filter-btn" data-dept="المعامل">🧪 المعامل (<span class="dept-count">0</span>)</button>
+        <button type="button" class="btn btn-outline btn-sm dept-filter-btn" data-dept="المطبوعات">🖨️ المطبوعات (<span class="dept-count">0</span>)</button>
+        <button type="button" class="btn btn-outline btn-sm dept-filter-btn" data-dept="المنظفات">🧹 المنظفات (<span class="dept-count">0</span>)</button>
+      </div>
 
       <!-- Search & Table -->
       <div class="card">
@@ -136,6 +146,18 @@
               <label class="form-label">المزود</label>
               <input type="text" name="itemSupplier" class="form-control" placeholder="اسم المورد (اختياري)">
             </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">القسم</label>
+              <select name="itemDepartment" class="form-control">
+                <option value="المستلزمات">المستلزمات</option>
+                <option value="المعامل">المعامل</option>
+                <option value="المطبوعات">المطبوعات</option>
+                <option value="المنظفات">المنظفات</option>
+              </select>
+            </div>
+            <div class="form-group"></div>
           </div>
           <div class="form-row">
             <div class="form-group">
@@ -207,7 +229,14 @@
     </div>
   </div>
 
-  <script src="js/app.js?v=3"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/app.js?v=4"></script>
+  <script src="js/firestore-sync.js"></script>
+  <script src="js/admin-panel-btn.js"></script>
   <script>
     function closeModal(id) {
       const m = document.getElementById(id);
@@ -259,7 +288,7 @@
         return;
       }
       try {
-        const imported = window.itemsController.dm.importItemsFromCSV(selectedCSVText);
+        const imported = window.itemsController.dm.importItemsFromCSV(selectedCSVText, window.itemsController.departmentFilter);
         window.itemsController.render();
         window.itemsController.ui.showToast(`تم استيراد ${imported.length} صنف بنجاح`, 'success');
         closeModal('modal-import-items');
@@ -270,22 +299,27 @@
       }
     };
 
-    /* ---------- Delete All Items ---------- */
+    /* ---------- Delete Items (selected department only, or all) ---------- */
     const btnDeleteAll = document.getElementById('btn-delete-all-items');
     if (btnDeleteAll) {
       btnDeleteAll.addEventListener('click', () => {
-        const count = window.itemsController.dm.getItems().length;
+        const dm = window.itemsController.dm;
+        const dept = window.itemsController.departmentFilter || 'الكل';
+        const count = dept === 'الكل' ? dm.getItems().length : dm.getItemsByDepartment(dept).length;
         if (count === 0) {
-          alert('لا توجد أصناف للمسح');
+          alert(dept === 'الكل' ? 'لا توجد أصناف للمسح' : `لا توجد أصناف في قسم ${dept}`);
           return;
         }
-        if (!confirm(`هل أنت متأكد من مسح جميع الأصناف؟ سيتم حذف ${count} صنف نهائياً ولا يمكن التراجع.`)) {
+        const message = dept === 'الكل'
+          ? `هل أنت متأكد من مسح جميع الأصناف؟ سيتم حذف ${count} صنف نهائياً ولا يمكن التراجع.`
+          : `هل أنت متأكد من حذف جميع أصناف قسم ${dept}؟ سيتم حذف ${count} صنف نهائياً من هذا القسم فقط ولا يمكن التراجع.`;
+        if (!confirm(message)) {
           return;
         }
         try {
-          const deleted = window.itemsController.dm.deleteAllItems();
+          const deleted = dept === 'الكل' ? dm.deleteAllItems() : dm.deleteItemsByDepartment(dept);
           window.itemsController.render();
-          window.itemsController.ui.showToast(`تم مسح ${deleted} صنف بنجاح`, 'success');
+          window.itemsController.ui.showToast(dept === 'الكل' ? `تم مسح ${deleted} صنف بنجاح` : `تم حذف ${deleted} صنف من قسم ${dept} بنجاح`, 'success');
         } catch (err) {
           alert('فشل المسح: ' + err.message);
         }

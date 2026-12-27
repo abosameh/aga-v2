@@ -23,6 +23,22 @@ const STORAGE_KEYS = {
 // --------------------------------------------------------------------------
 const DEFAULT_ITEMS = [];
 
+const DEPARTMENTS = ['المستلزمات', 'المعامل', 'المطبوعات', 'المنظفات'];
+
+const DEPARTMENT_KEYWORDS = {
+  'المنظفات': ['منظف', 'مطهر', 'بيتادين', 'كلورهيكسيدين', 'كحول', 'ماء أكسجين', 'جافيل', 'ديتول', 'صابون', 'سائل غسيل', 'مسحوق', 'معقم أيدي', 'غسول'],
+  'المعامل': ['معمل', 'تحاليل', 'تحليل', 'عينات', 'عينة', 'سحب دم', 'شرائط سكر', 'شرائط قياس السكر', 'شكاكات', 'كاشف', 'هيموجلوبين', 'مزرعة', 'جلوكوز', 'يوريا'],
+  'المطبوعات': ['مطبوع', 'مطبوعات', 'طباعة', 'نموذج', 'استمارة', 'كراسة', 'دفتر', 'ملصقات', 'استيكر']
+};
+
+function classifyDepartment(name, category) {
+  const text = String(name || '') + ' ' + String(category || '');
+  for (const dept of ['المنظفات', 'المعامل', 'المطبوعات']) {
+    if (DEPARTMENT_KEYWORDS[dept].some(k => text.includes(k))) return dept;
+  }
+  return 'المستلزمات';
+}
+
 // --------------------------------------------------------------------------
 // Storage Layer (Abstracted for Firebase migration)
 // --------------------------------------------------------------------------
@@ -156,7 +172,28 @@ class DataManager {
       lastRolloverMonth: ''
     });
 
+    this.ensureDepartments();
     this.ensureMonthRollover();
+  }
+
+  ensureDepartments() {
+    let changed = false;
+    this.items.forEach(item => {
+      if (!DEPARTMENTS.includes(item.department)) {
+        item.department = classifyDepartment(item.name, item.category);
+        changed = true;
+      }
+    });
+    if (changed) Storage.write(STORAGE_KEYS.items, this.items);
+  }
+
+  getDepartment(item) {
+    return item && DEPARTMENTS.includes(item.department) ? item.department : 'المستلزمات';
+  }
+
+  getItemsByDepartment(department) {
+    if (!department || department === 'الكل') return this.items;
+    return this.items.filter(item => this.getDepartment(item) === department);
   }
 
   /* --------------------- Items --------------------- */
@@ -204,6 +241,7 @@ class DataManager {
     const item = Storage.create(STORAGE_KEYS.items, {
       name: itemData.name,
       category: itemData.category || 'عام',
+      department: DEPARTMENTS.includes(itemData.department) ? itemData.department : classifyDepartment(itemData.name, itemData.category),
       unit: itemData.unit || 'قطعة',
       quantity: parseInt(itemData.quantity, 10) || 0,
       minStock: parseInt(itemData.minStock, 10) || 0,
@@ -219,9 +257,15 @@ class DataManager {
   }
 
   updateItem(id, itemData) {
+    const existingItem = this.getItemById(id);
     const updated = Storage.update(STORAGE_KEYS.items, id, {
       name: itemData.name,
       category: itemData.category || 'عام',
+      department: DEPARTMENTS.includes(itemData.department)
+        ? itemData.department
+        : (existingItem && DEPARTMENTS.includes(existingItem.department)
+          ? existingItem.department
+          : classifyDepartment(itemData.name || (existingItem && existingItem.name), itemData.category)),
       unit: itemData.unit || 'قطعة',
       quantity: parseInt(itemData.quantity, 10) || 0,
       minStock: parseInt(itemData.minStock, 10) || 0,
@@ -261,6 +305,20 @@ class DataManager {
     this.items = [];
     Storage.write(STORAGE_KEYS.items, []);
     AuditLog.log('delete', 'item', 'all', `مسح جميع الأصناف (${count} صنف)`);
+    return count;
+  }
+
+  deleteItemsByDepartment(department) {
+    if (!department || department === 'الكل') return this.deleteAllItems();
+    const toDelete = this.items.filter(item => this.getDepartment(item) === department);
+    const count = toDelete.length;
+    if (count === 0) return 0;
+    toDelete.forEach(item => {
+      AuditLog.log('delete', 'item', item.id, `مسح جماعي للصنف: ${item.name} (قسم ${department})`);
+    });
+    this.items = this.items.filter(item => this.getDepartment(item) !== department);
+    Storage.write(STORAGE_KEYS.items, this.items);
+    AuditLog.log('delete', 'item', 'department:' + department, `مسح أصناف قسم ${department} (${count} صنف)`);
     return count;
   }
 
@@ -619,43 +677,111 @@ class DataManager {
    * @param {string} csvText - Raw CSV text
    * @returns {Array} Imported items
    */
-  importItemsFromCSV(csvText) {
-    // Strip BOM if present
+  importItemsFromCSV(csvText, departmentOverride) {
+    const overrideDepartment = DEPARTMENTS.includes(departmentOverride) ? departmentOverride : null;
     const cleanText = csvText.replace(/^\uFEFF/, '');
     const lines = cleanText.split(/\r?\n/).filter(l => l.trim());
     if (lines.length === 0) return [];
 
-    // Detect headers
-    const headerLine = lines[0];
-    const headers = headerLine.split(',').map(h => h.replace(/"/g, '').trim());
+    function parseCSVLine(line) {
+      const out = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (line[i + 1] === '"') { cur += '"'; i++; } else { inQuotes = false; }
+          } else { cur += ch; }
+        } else if (ch === '"' && cur === '') {
+          inQuotes = true;
+        } else if (ch === ',') {
+          out.push(cur); cur = '';
+        } else { cur += ch; }
+      }
+      out.push(cur);
+      return out.map(c => c.trim());
+    }
+
+    function toLatinDigits(value) {
+      return String(value)
+        .replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c))
+        .replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
+    }
+
+    function normalizeName(value) {
+      return toLatinDigits(value).replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+
+    function parseQty(value) {
+      if (value === undefined || value === null) return 0;
+      const cleaned = toLatinDigits(value).replace(/[,٬\s]/g, '');
+      const num = parseInt(cleaned, 10);
+      return isNaN(num) ? 0 : num;
+    }
+
+    const headers = parseCSVLine(lines[0]).map(h => h.replace(/"/g, '').trim());
     const nameIdx = headers.indexOf('اسم الصنف');
     const unitIdx = headers.indexOf('الوحدة');
+    const deptAliases = ['القسم', 'القائمة', 'department'];
+    let deptIdx = -1;
+    for (const alias of deptAliases) {
+      const idx = headers.indexOf(alias);
+      if (idx !== -1) { deptIdx = idx; break; }
+    }
+    const balanceAliases = ['الرصيد في نهاية الشهر', 'رصيد بداية الشهر', 'الرصيد', 'الكمية', 'quantity'];
+    let balanceIdx = -1;
+    for (const alias of balanceAliases) {
+      const idx = headers.indexOf(alias);
+      if (idx !== -1) { balanceIdx = idx; break; }
+    }
 
     if (nameIdx === -1) {
       throw new Error('عمود "اسم الصنف" غير موجود في ملف CSV');
     }
 
+    const byNormalizedName = new Map();
+    this.items.forEach(item => { byNormalizedName.set(normalizeName(item.name), item); });
+
     const imported = [];
     for (let i = 1; i < lines.length; i++) {
-      const cols = lines[i].split(',').map(c => c.replace(/"/g, '').trim());
+      const cols = parseCSVLine(lines[i]);
       const name = cols[nameIdx];
       if (!name) continue;
 
       const unit = unitIdx !== -1 && cols[unitIdx] ? cols[unitIdx] : 'قطعة';
+      const quantity = balanceIdx !== -1 ? parseQty(cols[balanceIdx]) : 0;
+
+      const csvDepartment = deptIdx !== -1 && DEPARTMENTS.includes(cols[deptIdx]) ? cols[deptIdx] : null;
+      const existing = byNormalizedName.get(normalizeName(name));
+      if (existing) {
+        const updated = Storage.update(STORAGE_KEYS.items, existing.id, {
+          quantity: quantity,
+          department: csvDepartment || overrideDepartment || (DEPARTMENTS.includes(existing.department) ? existing.department : classifyDepartment(name))
+        });
+        if (updated) {
+          const index = this.items.findIndex(item => item.id === existing.id);
+          if (index !== -1) this.items[index] = updated;
+          imported.push(updated);
+        }
+        continue;
+      }
 
       const item = Storage.create(STORAGE_KEYS.items, {
         name: name,
         category: 'عام',
+        department: csvDepartment || overrideDepartment || classifyDepartment(name),
         unit: unit,
         supplier: 'مستورد من CSV',
         location: '',
         minStock: 5,
-        quantity: 0,
+        quantity: quantity,
         expiryDate: '',
         price: 0,
         description: 'مستورد من ملف CSV'
       });
       this.items.push(item);
+      byNormalizedName.set(normalizeName(name), item);
       imported.push(item);
     }
 
@@ -670,7 +796,9 @@ class DataManager {
       item.name.toLowerCase().includes(q) ||
       item.category.toLowerCase().includes(q) ||
       item.id.toLowerCase().includes(q) ||
-      item.location.toLowerCase().includes(q)
+      item.location.toLowerCase().includes(q) ||
+      this.getDepartment(item).includes(q) ||
+      classifyDepartment(item.name, item.category).includes(q)
     );
   }
 
@@ -1178,6 +1306,7 @@ class ItemsPageController {
     this.dm = dm;
     this.ui = ui;
     this.searchQuery = '';
+    this.departmentFilter = 'الكل';
     this.init();
   }
 
@@ -1187,6 +1316,13 @@ class ItemsPageController {
   }
 
   bindEvents() {
+    document.querySelectorAll('.dept-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.departmentFilter = btn.dataset.dept || 'الكل';
+        this.render();
+      });
+    });
+
     const searchInput = document.getElementById('item-search');
     if (searchInput) {
       searchInput.addEventListener('input', (e) => {
@@ -1214,13 +1350,37 @@ class ItemsPageController {
   }
 
   render() {
-    const items = this.dm.searchItems(this.searchQuery);
+    const searchedItems = this.dm.searchItems(this.searchQuery);
+    const items = this.departmentFilter === 'الكل'
+      ? searchedItems
+      : searchedItems.filter(item => this.dm.getDepartment(item) === this.departmentFilter);
     const stats = this.dm.getItemStats();
+
+    document.querySelectorAll('.dept-filter-btn').forEach(btn => {
+      const dept = btn.dataset.dept || 'الكل';
+      const countSpan = btn.querySelector('.dept-count');
+      if (countSpan) {
+        countSpan.textContent = dept === 'الكل'
+          ? searchedItems.length
+          : searchedItems.filter(item => this.dm.getDepartment(item) === dept).length;
+      }
+      const isActive = dept === this.departmentFilter;
+      btn.classList.toggle('btn-primary', isActive);
+      btn.classList.toggle('btn-outline', !isActive);
+    });
+
+    const btnDeleteAll = document.getElementById('btn-delete-all-items');
+    if (btnDeleteAll) {
+      btnDeleteAll.textContent = this.departmentFilter === 'الكل'
+        ? '🗑️ مسح جميع الأصناف'
+        : `🗑️ حذف قسم ${this.departmentFilter}`;
+    }
 
     // Render table
     const columns = [
       { label: 'رقم' },
       { label: 'اسم الصنف' },
+      { label: 'القسم' },
       { label: 'الوحدة' },
       { label: 'رصيد بداية الشهر' },
       { label: 'الكميات المضافة' },
@@ -1246,6 +1406,7 @@ class ItemsPageController {
         <tr ${rowClass}>
           <td><strong>${index + 1}</strong></td>
           <td class="col-name-tight">${ui.escapeHtml(ui.stripParentheses(item.name))}</td>
+          <td><span class="badge">${ui.escapeHtml(dm.getDepartment(item))}</span></td>
           <td class="col-unit-tight">${ui.escapeHtml(item.unit)}</td>
           <td><strong>${ui.formatNumber(item.quantity)}</strong></td>
           <td>${ui.formatNumber(monthlyAdded)}</td>
@@ -1269,7 +1430,7 @@ class ItemsPageController {
           <thead>
             <tr>${columns.map(c => `<th>${c.label}</th>`).join('')}</tr>
           </thead>
-          <tbody>${tbody || `<tr><td colspan="8" class="empty-state"><div class="icon">📦</div><h3>لا توجد أصناف مطابقة</h3></td></tr>`}</tbody>
+          <tbody>${tbody || `<tr><td colspan="9" class="empty-state"><div class="icon">📦</div><h3>لا توجد أصناف مطابقة</h3></td></tr>`}</tbody>
         </table>
       `;
     }
@@ -1299,6 +1460,7 @@ class ItemsPageController {
     form.itemId.value = item.id;
     form.itemName.value = item.name;
     form.itemCategory.value = item.category || 'عام';
+    if (form.itemDepartment) form.itemDepartment.value = this.dm.getDepartment(item);
     form.itemUnit.value = item.unit || 'قطعة';
     form.itemSupplier.value = item.supplier || '';
     form.itemLocation.value = item.location || '';
@@ -1344,6 +1506,7 @@ class ItemsPageController {
     const itemData = {
       name: values.itemName,
       category: values.itemCategory || 'عام',
+      department: values.itemDepartment || 'المستلزمات',
       unit: values.itemUnit || 'قطبة',
       supplier: values.itemSupplier || '',
       location: values.itemLocation || '',
@@ -2006,7 +2169,8 @@ function ui_escape(text) {
 // --------------------------------------------------------------------------
 // Global Initialization (runs on DOM ready)
 // --------------------------------------------------------------------------
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  if (window.FirestoreSync) await window.FirestoreSync.pullAll();
   const dm = new DataManager();
   const ui = new UIManager(dm);
 
