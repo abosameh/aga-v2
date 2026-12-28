@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>الجرد الفعلي والتسويات | مستشفى أجا النموذجي</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body data-page="audit">
+  <header id="appHeader"></header>
+
+  <main>
+    <div class="page-header">
+      <div class="container page-header-inner">
+        <div>
+          <nav class="breadcrumb" aria-label="مسار التنقل">
+            <a href="index.html">الرئيسية</a>
+            <span>/</span>
+            <span>الجرد</span>
+          </nav>
+          <h1 class="page-title">
+            <span class="page-title-icon" data-icon="audit"></span>
+            الجرد الفعلي والتسويات المخزنية
+          </h1>
+          <p class="page-desc">تسجيل جلسات الجرد الدوري، مقارنة الرصيد الدفتري بالعد الفعلي، احتساب العجز والزيادة وقيمتها المالية، واعتماد التسوية لتحديث الأرصدة فوراً.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-secondary" id="exportAuditCsvBtn"><span data-icon="download"></span> تصدير CSV</button>
+          <button type="button" class="btn btn-secondary" onclick="window.print()"><span data-icon="print"></span> طباعة محضر الجرد</button>
+          <button type="button" class="btn btn-primary" id="addAuditBtn"><span data-icon="plus"></span> إضافة بند جرد</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="container" style="padding-block: var(--space-6);">
+      <div id="printHeaderMount"></div>
+
+      <section class="kpi-grid mb-6">
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">بنود الجرد المسجلة</div>
+            <div class="kpi-value" id="kpiAuditTotal">0</div>
+            <div class="kpi-meta">بند ضمن محاضر الجرد</div>
+          </div>
+          <div class="kpi-icon teal" data-icon="audit"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">نسبة المطابقة</div>
+            <div class="kpi-value" id="kpiAuditAccuracy">100%</div>
+            <div class="kpi-meta">دقة الرصيد الدفتري</div>
+          </div>
+          <div class="kpi-icon green" data-icon="checkCircle"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">بنود بها فروقات</div>
+            <div class="kpi-value" id="kpiAuditVariance">0</div>
+            <div class="kpi-meta">عجز أو زيادة عن الدفتري</div>
+          </div>
+          <div class="kpi-icon amber" data-icon="alert"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">صافي قيمة الفروقات</div>
+            <div class="kpi-value" id="kpiAuditValueDiff" style="font-size:1.38rem;">0 ج.م</div>
+            <div class="kpi-meta">بالسالب عجز / بالموجب زيادة</div>
+          </div>
+          <div class="kpi-icon blue" data-icon="trendingUp"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <div class="search-box">
+              <span data-icon="search"></span>
+              <input type="search" id="auditSearchInput" class="form-control" placeholder="ابحث برقم الجلسة، الصنف، أو عضو اللجنة...">
+            </div>
+            <select id="auditStatusFilter" class="form-control" aria-label="تصفية حسب حالة البند">
+              <option value="">كل الحالات</option>
+              <option value="مطابق">مطابق</option>
+              <option value="قيد المراجعة">قيد المراجعة</option>
+              <option value="تمت التسوية">تمت التسوية</option>
+            </select>
+          </div>
+          <span class="badge badge-neutral" id="auditResultCount">0 بند</span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>جلسة الجرد</th>
+                <th>التاريخ</th>
+                <th>الصنف</th>
+                <th>الرصيد الدفتري</th>
+                <th>الجرد الفعلي</th>
+                <th>الفرق</th>
+                <th>قيمة الفرق</th>
+                <th>اللجنة / الفاحص</th>
+                <th>الحالة</th>
+                <th class="no-print">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="auditTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Add / Edit Audit Modal -->
+  <div class="modal-backdrop" id="auditModal">
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="auditModalTitle">
+      <div class="modal-header">
+        <h3 class="modal-title" id="auditModalTitle"><span data-icon="audit"></span> تسجيل بند جرد جديد</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="UIService.closeModal('auditModal')"><span data-icon="close"></span></button>
+      </div>
+      <form id="auditForm" novalidate>
+        <div class="modal-body">
+          <input type="hidden" id="audIdField">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="audSessionField">كود جلسة الجرد <span class="req">*</span></label>
+              <input type="text" id="audSessionField" class="form-control mono" placeholder="INV-Q4-2026" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="audDateField">تاريخ الجرد <span class="req">*</span></label>
+              <input type="date" id="audDateField" class="form-control" required>
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="audItemField">الصنف الطبي <span class="req">*</span></label>
+              <select id="audItemField" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="audSystemQtyField">الرصيد الدفتري (تلقائي)</label>
+              <input type="number" id="audSystemQtyField" class="form-control" readonly style="background:var(--color-bg-subtle);">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="audActualQtyField">العدد الفعلي بالجرد <span class="req">*</span></label>
+              <input type="number" id="audActualQtyField" class="form-control" min="0" step="1" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="audAuditorField">اسم اللجنة / الفاحص <span class="req">*</span></label>
+              <input type="text" id="audAuditorField" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="audVariancePreview">الفرق المحتسب</label>
+              <input type="text" id="audVariancePreview" class="form-control" readonly style="background:var(--color-bg-subtle);font-weight:800;">
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="audNotesField">ملاحظات ومبررات الفروقات</label>
+              <textarea id="audNotesField" class="form-control"></textarea>
+            </div>
+          </div>
+          <label class="flex items-center gap-2 mt-4" style="font-size:0.88rem;font-weight:700;cursor:pointer;">
+            <input type="checkbox" id="audApplyNowField">
+            <span>اعتماد التسوية وتحديث رصيد الصنف في دليل الأصناف فوراً</span>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="UIService.closeModal('auditModal')">إلغاء</button>
+          <button type="submit" class="btn btn-primary"><span data-icon="save"></span> حفظ بند الجرد</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="appFooter"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/seed-data.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/pages/page5-audit.js"></script>
+</body>
+</html>

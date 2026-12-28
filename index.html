@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نظام إدارة مخزن المستلزمات الطبية | مستشفى أجا النموذجي</title>
+  <meta name="description" content="المنصة الرقمية الموحدة لإدارة مخزن المستلزمات الطبية بمستشفى أجا النموذجي — وزارة الصحة والسكان">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body data-page="home">
+  <!-- Shared Topbar & Navbar -->
+  <header id="appHeader"></header>
+
+  <main>
+    <!-- ======================== HERO SECTION ======================== -->
+    <section class="hero" aria-label="الترحيب ونظرة عامة">
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-eyebrow">
+            <span class="dot"></span>
+            <span>وزارة الصحة والسكان • مستشفى أجا النموذجي</span>
+          </div>
+          <h1 class="hero-title">
+            نظام إدارة مخزن <span>المستلزمات الطبية</span>
+          </h1>
+          <p class="hero-subtitle">
+            منصة رقمية حديثة وسريعة لمتابعة أرصدة الأصناف، وتوثيق أذون الدخول والخروج للأقسام الطبية، وإصدار التقارير التحليلية، وتنفيذ الجرد الفعلي والتسويات بدقة وشفافية كاملة.
+          </p>
+          <div class="hero-ctas">
+            <a href="page1.html" class="btn btn-lg" style="background:#fff;color:#0b5256;">
+              <span data-icon="box"></span>
+              <span>دخول دليل الأصناف</span>
+            </a>
+            <a href="#services" class="btn btn-outline-light btn-lg">
+              <span data-icon="layers"></span>
+              <span>استعراض الوحدات الخمس</span>
+            </a>
+            <a href="slides.html" class="btn btn-outline-light btn-lg">
+              <span data-icon="slides"></span>
+              <span>العرض التنفيذي</span>
+            </a>
+          </div>
+          <div class="hero-stats">
+            <div>
+              <div class="hero-stat-num" id="heroTotalItems">0</div>
+              <div class="hero-stat-label">صنف مسجل بالدليل</div>
+            </div>
+            <div>
+              <div class="hero-stat-num" id="heroTotalUnits">0</div>
+              <div class="hero-stat-label">إجمالي الوحدات المتاحة</div>
+            </div>
+            <div>
+              <div class="hero-stat-num" id="heroHealthScore">100%</div>
+              <div class="hero-stat-label">مؤشر سلامة المخزون</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Operational Glass Dashboard Card -->
+        <aside class="hero-panel" aria-label="لوحة الحالة اللحظية">
+          <div class="hero-panel-header">
+            <div class="hero-panel-brand">
+              <img src="logo.png" alt="شعار مستشفى أجا النموذجي" class="hero-panel-logo">
+              <div>
+                <div style="font-weight:800;font-size:1rem;">مركز مراقبة المخزن</div>
+                <div style="font-size:0.76rem;opacity:0.75;">مؤشرات حية متزامنة تلقائياً</div>
+              </div>
+            </div>
+            <span class="hero-live-badge">
+              <span style="width:7px;height:7px;border-radius:50%;background:#34d399;"></span>
+              نشط
+            </span>
+          </div>
+
+          <div class="hero-metric-list">
+            <div class="hero-metric-box">
+              <div class="label">القيمة التقديرية للمخزون</div>
+              <div class="val" id="heroTotalValue" style="font-size:1.15rem;">0 ج.م</div>
+            </div>
+            <div class="hero-metric-box">
+              <div class="label">تنبيهات تتطلب متابعة</div>
+              <div class="val" id="heroAlertsCount" style="color:#fbbf24;">0</div>
+            </div>
+            <div class="hero-metric-box">
+              <div class="label">إجمالي الوارد (وحدة)</div>
+              <div class="val" id="heroInboundUnits" style="color:#6ee7b7;">0</div>
+            </div>
+            <div class="hero-metric-box">
+              <div class="label">إجمالي المنصرف (وحدة)</div>
+              <div class="val" id="heroOutboundUnits" style="color:#93c5fd;">0</div>
+            </div>
+          </div>
+
+          <div class="hero-progress-label">
+            <span>جاهزية المخزون مقارنة بحدود إعادة الطلب</span>
+            <strong id="heroProgressText">0%</strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="heroProgressBar" style="width: 0%;"></div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 mt-4" style="font-size:0.78rem;opacity:0.85;">
+            <span>النسخ الاحتياطي السحابي: جاهز لـ Firebase</span>
+            <a href="page4.html" style="color:#7ee8d9;font-weight:700;text-decoration:underline;">عرض التحليل الكامل</a>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ======================== SERVICES SECTION (5 PAGES) ======================== -->
+    <section class="section" id="services">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-tag">وحدات النظام الرئيسية</div>
+          <h2 class="section-title">بوابة موحدة لإدارة كافة عمليات المخزن الطبي</h2>
+          <p class="section-subtitle">
+            انتقل مباشرة إلى أي من الصفحات التشغيلية الخمس لإدارة الأصناف وحركات الإضافة والصرف وإصدار التقارير وأعمال الجرد الدوري.
+          </p>
+        </div>
+
+        <div class="services-grid">
+          <!-- Page 1: Items Grid -->
+          <a href="page1.html" class="service-card featured">
+            <div class="service-top">
+              <div class="service-icon teal" data-icon-lg="box"></div>
+              <span class="service-num">PAGE 01</span>
+            </div>
+            <h3>دليل الأصناف والمخزون</h3>
+            <p>
+              جدول تفاعلي شامل لإدارة كافة المستلزمات الطبية: إضافة أصناف جديدة، تعديل، حفظ، حذف، بحث فوري، تصفية حسب التصنيف والحالة، وتصدير CSV.
+            </p>
+            <div class="service-features">
+              <span class="service-chip">إضافة / تعديل / حذف</span>
+              <span class="service-chip">بحث وتصفية ذكية</span>
+              <span class="service-chip">تصدير Excel</span>
+            </div>
+            <div class="service-link">
+              <span>فتح دليل الأصناف</span>
+              <span data-icon="arrowLeft"></span>
+            </div>
+          </a>
+
+          <!-- Page 2: Inbound -->
+          <a href="page2.html" class="service-card">
+            <div class="service-top">
+              <div class="service-icon emerald" data-icon-lg="arrowDown"></div>
+              <span class="service-num">PAGE 02</span>
+            </div>
+            <h3>حركات الدخول (أذون إضافة)</h3>
+            <p>
+              توثيق كافة التوريدات والدفعات الواردة من الموردين وهيئة الشراء الموحد مع أرقام التشغيلات وتواريخ الصلاحية وزيادة تلقائية لرصيد الأصناف.
+            </p>
+            <div class="service-features">
+              <span class="service-chip">تحديث رصيد تلقائي</span>
+              <span class="service-chip">تتبع التشغيلة</span>
+              <span class="service-chip">طباعة إذن إضافة</span>
+            </div>
+            <div class="service-link">
+              <span>إدارة حركات الدخول</span>
+              <span data-icon="arrowLeft"></span>
+            </div>
+          </a>
+
+          <!-- Page 3: Outbound -->
+          <a href="page3.html" class="service-card">
+            <div class="service-top">
+              <div class="service-icon blue" data-icon-lg="arrowUp"></div>
+              <span class="service-num">PAGE 03</span>
+            </div>
+            <h3>حركات الخروج (أذون صرف)</h3>
+            <p>
+              إدارة صرف المستلزمات إلى جميع أقسام المستشفى مع تحقق فوري من توفر الرصيد، وخصم تلقائي من المخزون، وطباعة أذون الصرف المعتمدة.
+            </p>
+            <div class="service-features">
+              <span class="service-chip">منع الصرف الزائد</span>
+              <span class="service-chip">توزيع حسب القسم</span>
+              <span class="service-chip">طباعة إذن صرف</span>
+            </div>
+            <div class="service-link">
+              <span>إدارة حركات الخروج</span>
+              <span data-icon="arrowLeft"></span>
+            </div>
+          </a>
+
+          <!-- Page 4: Reports -->
+          <a href="page4.html" class="service-card">
+            <div class="service-top">
+              <div class="service-icon purple" data-icon-lg="report"></div>
+              <span class="service-num">PAGE 04</span>
+            </div>
+            <h3>تقرير المستلزمات والتحليلات</h3>
+            <p>
+              إدارة كاملة للتقارير المحفوظة (إضافة / تعديل / حذف / بحث) إلى جانب لوحة تحليلات كمية، تصنيف ABC، نواقص المخزون، والرسوم البيانية.
+            </p>
+            <div class="service-features">
+              <span class="service-chip">تحليل ABC الكمي</span>
+              <span class="service-chip">رسوم بيانية SVG</span>
+              <span class="service-chip">تقارير قابلة للطباعة</span>
+            </div>
+            <div class="service-link">
+              <span>عرض التقارير</span>
+              <span data-icon="arrowLeft"></span>
+            </div>
+          </a>
+
+          <!-- Page 5: Audit -->
+          <a href="page5.html" class="service-card">
+            <div class="service-top">
+              <div class="service-icon amber" data-icon-lg="audit"></div>
+              <span class="service-num">PAGE 05</span>
+            </div>
+            <h3>الجرد الفعلي والتسويات</h3>
+            <p>
+              تسجيل جلسات الجرد الدوري ومقارنة الرصيد الدفتري بالفعلي وحساب الفروقات (عجز / زيادة / مطابق) مع إمكانية اعتماد التسوية وتحديث الأرصدة.
+            </p>
+            <div class="service-features">
+              <span class="service-chip">حساب العجز والزيادة</span>
+              <span class="service-chip">تسوية فورية للرصيد</span>
+              <span class="service-chip">سجل لجان الجرد</span>
+            </div>
+            <div class="service-link">
+              <span>فتح وحدة الجرد</span>
+              <span data-icon="arrowLeft"></span>
+            </div>
+          </a>
+
+          <!-- Bonus: Executive Slides & Backup -->
+          <div class="service-card" style="background:var(--color-surface-muted);">
+            <div class="service-top">
+              <div class="service-icon slate" data-icon-lg="database"></div>
+              <span class="service-num">ADMIN TOOLS</span>
+            </div>
+            <h3>إدارة البيانات والنسخ الاحتياطي</h3>
+            <p>
+              احتفظ بنسخة احتياطية كاملة بصيغة JSON، أو استعد البيانات السابقة، أو استعرض العرض التقديمي التنفيذي للنظام أمام إدارة المستشفى.
+            </p>
+            <div class="flex gap-2" style="flex-wrap:wrap;margin-top:auto;">
+              <button type="button" class="btn btn-primary btn-sm" id="backupJsonBtn">
+                <span data-icon="download"></span>
+                نسخة احتياطية
+              </button>
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                <span data-icon="upload"></span>
+                استعادة
+                <input type="file" id="restoreJsonInput" accept="application/json" hidden>
+              </label>
+              <button type="button" class="btn btn-ghost btn-sm" id="resetDemoBtn">
+                <span data-icon="refresh"></span>
+                بيانات تجريبية
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================== SITUATIONAL AWARENESS & TIMELINE ======================== -->
+    <section class="section section-alt" aria-label="التنبيهات وسجل النشاط">
+      <div class="container">
+        <div class="ops-grid">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><span data-icon="alert"></span> تنبيهات المخزون الحرجة (Situational Awareness)</h3>
+              <a href="page1.html" class="btn btn-secondary btn-sm">إدارة الأصناف</a>
+            </div>
+            <div class="card-body">
+              <div id="homeAlertsList" class="alert-list"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><span data-icon="clock"></span> سجل النشاط والعمليات الأخيرة</h3>
+              <a href="page4.html" class="btn btn-ghost btn-sm">التقارير</a>
+            </div>
+            <div class="card-body">
+              <div id="homeTimelineList" class="timeline-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================== ABOUT SECTION ======================== -->
+    <section class="section" id="about">
+      <div class="container about-grid">
+        <div>
+          <div class="section-tag">عن النظام والمستشفى</div>
+          <h2 class="section-title">التحول الرقمي لإدارة الإمداد الطبي في مستشفى أجا النموذجي</h2>
+          <p class="section-subtitle" style="margin-bottom:var(--space-4);">
+            صُمم هذا النظام لخدمة فرق التموين الطبي والأقسام الإكلينيكية داخل <strong>مستشفى أجا النموذجي</strong> تحت مظلة <strong>وزارة الصحة والسكان</strong>، لضمان توفر المستلزمات الطبية الحيوية، ومنع الفاقد أو انتهاء الصلاحية، وتوفير بيانات دقيقة لصناع القرار في الوقت الحقيقي.
+          </p>
+          <p class="text-secondary" style="font-size:var(--text-sm);">
+            تعتمد البنية البرمجية على فصل كامل بين الواجهة الأمامية وطبقة البيانات والهوية، مما يجعل الترقية إلى <strong>Firebase Firestore</strong> أو <strong>PostgreSQL</strong> أو تحويل التطبيق إلى برنامج سطح مكتب عبر <strong>Electron</strong> أمراً سريعاً ومباشراً دون إعادة كتابة الواجهات.
+          </p>
+
+          <div class="pillar-grid">
+            <div class="pillar-card">
+              <h4><span data-icon="shield"></span> صلاحيات وأمان</h4>
+              <p>دعم تعدد الأدوار (مدير / أمين مخزن / لجنة جرد / عرض فقط) مع سجل تدقيق لكل عملية.</p>
+            </div>
+            <div class="pillar-card">
+              <h4><span data-icon="database"></span> جاهز للسحابة</h4>
+              <p>طبقة مستودع بيانات موحدة مع ملفات تهيئة جاهزة لـ Firebase ومخطط PostgreSQL.</p>
+            </div>
+            <div class="pillar-card">
+              <h4><span data-icon="desktop"></span> جاهز لـ Electron</h4>
+              <p>يعمل دون إنترنت وبسرعة فائقة، ومجهز بإعدادات التشغيل كتطبيق سطح مكتب.</p>
+            </div>
+            <div class="pillar-card">
+              <h4><span data-icon="trendingUp"></span> تحليلات كمية</h4>
+              <p>تصنيف ABC، حساب أيام التغطية، ومراقبة حدود إعادة الطلب وتواريخ الصلاحية.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="about-visual">
+          <div class="flex items-center gap-3 mb-6">
+            <img src="logo.png" alt="شعار مستشفى أجا النموذجي" style="width:68px;height:68px;border-radius:16px;background:#fff;padding:6px;">
+            <div>
+              <h3 style="font-size:1.35rem;">مستشفى أجا النموذجي</h3>
+              <p style="font-size:0.86rem;opacity:0.84;">وزارة الصحة والسكان — محافظة الدقهلية</p>
+            </div>
+          </div>
+          <p style="font-size:0.95rem;opacity:0.9;margin-bottom:var(--space-6);">
+            رؤيتنا: منظومة إمداد طبي ذكية تضمن استمرارية الرعاية الصحية بأعلى معايير الجودة والسلامة المهنية ومكافحة العدوى.
+          </p>
+          <div id="aboutCategoryBars" style="display:flex;flex-direction:column;gap:12px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================== CONTACT SECTION ======================== -->
+    <section class="section section-alt" id="contact">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-tag">الدعم الفني والتواصل</div>
+          <h2 class="section-title">تواصل مع إدارة المخزن وفريق الدعم</h2>
+          <p class="section-subtitle">
+            للاستفسار عن توريدات الأقسام أو طلب دعم فني أو الإبلاغ عن نواقص عاجلة، يرجى تعبئة النموذج التالي.
+          </p>
+        </div>
+
+        <div class="contact-grid">
+          <div class="contact-info-card">
+            <div>
+              <h3 style="font-size:1.35rem;margin-bottom:8px;">بيانات التواصل الرسمية</h3>
+              <p style="font-size:0.9rem;opacity:0.84;">
+                إدارة التموين الطبي والمخازن — مستشفى أجا النموذجي
+              </p>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:18px;">
+              <div class="contact-item">
+                <div class="contact-icon" data-icon="mapPin"></div>
+                <div>
+                  <div style="font-weight:700;">العنوان</div>
+                  <div style="font-size:0.86rem;opacity:0.84;">مدينة أجا، محافظة الدقهلية، جمهورية مصر العربية</div>
+                </div>
+              </div>
+              <div class="contact-item">
+                <div class="contact-icon" data-icon="phone"></div>
+                <div>
+                  <div style="font-weight:700;">الهاتف الداخلي / الطوارئ</div>
+                  <div class="mono" style="font-size:0.88rem;opacity:0.9;">+20 50 445 0000</div>
+                </div>
+              </div>
+              <div class="contact-item">
+                <div class="contact-icon" data-icon="mail"></div>
+                <div>
+                  <div style="font-weight:700;">البريد الإلكتروني الرسمي</div>
+                  <div class="mono" style="font-size:0.88rem;opacity:0.9;">inventory@aga-hospital.gov.eg</div>
+                </div>
+              </div>
+              <div class="contact-item">
+                <div class="contact-icon" data-icon="clock"></div>
+                <div>
+                  <div style="font-weight:700;">مواعيد عمل المخزن</div>
+                  <div style="font-size:0.86rem;opacity:0.84;">يومياً من 8:00 ص حتى 3:00 م (خدمة طوارئ 24/7)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><span data-icon="mail"></span> نموذج إرسال طلب أو رسالة</h3>
+            </div>
+            <div class="card-body">
+              <form id="contactForm" novalidate>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="contactName">الاسم الكامل <span class="req">*</span></label>
+                    <input type="text" id="contactName" class="form-control" placeholder="مثال: د. أحمد محمود">
+                    <span class="form-error hidden" id="errContactName"></span>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="contactEmail">البريد الإلكتروني <span class="req">*</span></label>
+                    <input type="email" id="contactEmail" class="form-control mono" placeholder="name@hospital.gov.eg">
+                    <span class="form-error hidden" id="errContactEmail"></span>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="contactPhone">رقم الهاتف <span class="req">*</span></label>
+                    <input type="tel" id="contactPhone" class="form-control mono" placeholder="010xxxxxxxx">
+                    <span class="form-error hidden" id="errContactPhone"></span>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="contactDept">القسم <span class="req">*</span></label>
+                    <select id="contactDept" class="form-control"></select>
+                    <span class="form-error hidden" id="errContactDept"></span>
+                  </div>
+                  <div class="form-group full">
+                    <label class="form-label" for="contactMessage">تفاصيل الطلب أو الرسالة <span class="req">*</span></label>
+                    <textarea id="contactMessage" class="form-control" placeholder="اكتب استفسارك أو بيان المستلزمات المطلوبة..."></textarea>
+                    <span class="form-error hidden" id="errContactMessage"></span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-3 mt-6" style="flex-wrap:wrap;">
+                  <span class="form-hint" id="savedMessagesCount"></span>
+                  <button type="submit" class="btn btn-primary btn-lg">
+                    <span data-icon="save"></span>
+                    إرسال الرسالة
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="appFooter"></div>
+
+  <!-- Core Scripts (Modular, zero build step, Electron-ready) -->
+  <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/seed-data.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/pages/home.js"></script>
+</body>
+</html>

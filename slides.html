@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>العرض التنفيذي | نظام إدارة مخزن المستلزمات الطبية</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <style>
+    body {
+      background: var(--hero-gradient);
+      color: var(--color-text-inverse);
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    .deck-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-4) var(--space-6);
+      border-bottom: 1px solid rgba(255,255,255,0.14);
+      background: rgba(8, 25, 30, 0.35);
+      backdrop-filter: blur(10px);
+    }
+    .deck-progress {
+      position: fixed;
+      top: 0;
+      inset-inline-start: 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--emerald-400), var(--gold-400));
+      transition: width var(--duration-normal) var(--ease-out);
+      z-index: 100;
+    }
+    .deck-stage {
+      height: calc(100vh - 140px);
+      display: grid;
+      place-items: center;
+      padding: var(--space-6);
+    }
+    .slide {
+      display: none;
+      width: min(1060px, 100%);
+      max-height: 100%;
+      overflow-y: auto;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: var(--radius-xl);
+      padding: clamp(2rem, 4vw, 3.5rem);
+      backdrop-filter: blur(18px);
+      box-shadow: var(--shadow-lg);
+      text-align: center;
+      animation: slideFade 320ms var(--ease-out);
+    }
+    .slide.active { display: block; }
+    @keyframes slideFade {
+      from { opacity: 0; transform: translateY(14px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .slide-tag {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: var(--radius-full);
+      background: rgba(255,255,255,0.14);
+      color: var(--gold-400);
+      font-size: var(--text-xs);
+      font-weight: 800;
+      margin-bottom: var(--space-4);
+    }
+    .slide h1, .slide h2 {
+      font-size: clamp(1.8rem, 3.4vw, 2.75rem);
+      margin-bottom: var(--space-4);
+    }
+    .slide-lead {
+      font-size: clamp(1rem, 1.4vw, 1.2rem);
+      opacity: 0.9;
+      max-width: 64ch;
+      margin: 0 auto var(--space-6);
+    }
+    .slide-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-4);
+      margin-top: var(--space-6);
+      text-align: right;
+    }
+    .slide-box {
+      background: rgba(8, 25, 30, 0.44);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: var(--radius-lg);
+      padding: var(--space-5);
+    }
+    .slide-box h3 { font-size: var(--text-lg); color: var(--emerald-400); margin-bottom: 6px; }
+    .slide-box .big { font-size: 2rem; font-weight: 800; }
+    .deck-controls {
+      position: fixed;
+      bottom: 0;
+      inset-inline: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-3) var(--space-6);
+      background: rgba(8, 25, 30, 0.5);
+      border-top: 1px solid rgba(255,255,255,0.14);
+      backdrop-filter: blur(10px);
+    }
+    @media (max-width: 768px) {
+      .slide-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-progress" id="deckProgress" style="width:20%;"></div>
+
+  <div class="deck-topbar">
+    <div class="flex items-center gap-3">
+      <img src="logo.png" alt="شعار مستشفى أجا النموذجي" style="width:40px;height:40px;border-radius:10px;background:#fff;padding:3px;">
+      <div>
+        <div class="fw-extrabold" style="font-size:0.95rem;">مستشفى أجا النموذجي — العرض التنفيذي</div>
+        <div style="font-size:0.74rem;opacity:0.8;">وزارة الصحة والسكان</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="mono" id="slideCounter" style="font-size:0.85rem;opacity:0.85;">1 / 5</span>
+      <a href="index.html" class="btn btn-outline-light btn-sm">العودة للنظام</a>
+    </div>
+  </div>
+
+  <main class="deck-stage">
+    <!-- Slide 1 -->
+    <section class="slide active" data-slide="1">
+      <img src="logo.png" alt="شعار المستشفى" style="width:92px;height:92px;border-radius:20px;background:#fff;padding:8px;margin:0 auto var(--space-5);box-shadow:var(--shadow-lg);">
+      <div class="slide-tag">وزارة الصحة والسكان • محافظة الدقهلية</div>
+      <h1>نظام إدارة مخزن المستلزمات الطبية</h1>
+      <p class="slide-lead">منصة رقمية متكاملة لمستشفى أجا النموذجي تجمع بين سرعة التشغيل اليومي، الرقابة المخزنية اللحظية، التحليل الكمي، والجاهزية الكاملة للسحابة وتطبيقات سطح المكتب.</p>
+      <div class="flex items-center gap-3" style="justify-content:center;flex-wrap:wrap;">
+        <span class="badge" style="background:rgba(255,255,255,0.14);color:#fff;">5 وحدات تشغيلية مترابطة</span>
+        <span class="badge" style="background:rgba(255,255,255,0.14);color:#fff;">واجهة عربية RTL</span>
+        <span class="badge" style="background:rgba(255,255,255,0.14);color:#fff;">يعمل Offline & Electron</span>
+      </div>
+    </section>
+
+    <!-- Slide 2 -->
+    <section class="slide" data-slide="2">
+      <div class="slide-tag">الوضع الحالي للمخزون (بيانات حية)</div>
+      <h2>مؤشرات الأداء اللحظية</h2>
+      <p class="slide-lead">تُقرأ هذه الأرقام مباشرة من مستودع بيانات النظام في نفس اللحظة.</p>
+      <div class="slide-grid">
+        <div class="slide-box">
+          <h3>إجمالي الأصناف</h3>
+          <div class="big" id="slItems">0</div>
+          <p style="font-size:0.84rem;opacity:0.8;">صنف مسجل بدليل المستلزمات</p>
+        </div>
+        <div class="slide-box">
+          <h3>القيمة التقديرية</h3>
+          <div class="big" id="slValue" style="font-size:1.55rem;">0 ج.م</div>
+          <p style="font-size:0.84rem;opacity:0.8;">إجمالي قيمة الأرصدة الحالية</p>
+        </div>
+        <div class="slide-box">
+          <h3>مؤشر سلامة المخزون</h3>
+          <div class="big" id="slHealth">100%</div>
+          <p style="font-size:0.84rem;opacity:0.8;">أصناف فوق حدود إعادة الطلب</p>
+        </div>
+      </div>
+      <div style="margin-top:var(--space-6);max-width:740px;margin-inline:auto;text-align:right;">
+        <div id="slCategoryBars"></div>
+      </div>
+    </section>
+
+    <!-- Slide 3 -->
+    <section class="slide" data-slide="3">
+      <div class="slide-tag">التغطية الوظيفية</div>
+      <h2>خمس وحدات تشغيلية متكاملة</h2>
+      <div class="slide-grid">
+        <div class="slide-box">
+          <h3>1. دليل الأصناف</h3>
+          <p style="font-size:0.86rem;opacity:0.85;">CRUD كامل، بحث وتصفية ذكية، ترتيب، ترقيم صفحات، وتصدير CSV متوافق مع Excel.</p>
+        </div>
+        <div class="slide-box">
+          <h3>2. حركات الدخول</h3>
+          <p style="font-size:0.86rem;opacity:0.85;">أذون إضافة من الموردين وهيئة الشراء الموحد مع تتبع التشغيلة وزيادة تلقائية للرصيد.</p>
+        </div>
+        <div class="slide-box">
+          <h3>3. حركات الخروج</h3>
+          <p style="font-size:0.86rem;opacity:0.85;">أذون صرف للأقسام مع منع الصرف الزائد عن الرصيد المتاح وطباعة الأذون المعتمدة.</p>
+        </div>
+        <div class="slide-box">
+          <h3>4. التقارير والتحليلات</h3>
+          <p style="font-size:0.86rem;opacity:0.85;">إدارة كاملة للتقارير المحفوظة، تصنيف ABC، أيام التغطية، ومراقبة FEFO للصلاحية.</p>
+        </div>
+        <div class="slide-box">
+          <h3>5. الجرد والتسويات</h3>
+          <p style="font-size:0.86rem;opacity:0.85;">مقارنة الدفتري بالفعلي، حساب العجز والزيادة مالياً، واعتماد التسوية بضغطة واحدة.</p>
+        </div>
+        <div class="slide-box">
+          <h3>6. الرقابة والأمان</h3>
+          <p style="font-size:0.86rem;opacity:0.85;">نظام صلاحيات RBAC، سجل أحداث وتدقيق، ونسخ احتياطي JSON فوري.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 4 -->
+    <section class="slide" data-slide="4">
+      <div class="slide-tag">المعمارية الهندسية</div>
+      <h2>جاهزية الإنتاج والتوسع المستقبلي</h2>
+      <div class="slide-grid">
+        <div class="slide-box">
+          <h3>Firebase Firestore</h3>
+          <p style="font-size:0.86rem;opacity:0.85;">ملف تهيئة جاهز وقواعد أمان موثقة داخل <span class="mono">js/firebase-config.js</span> دون تعديل الواجهات.</p>
+        </div>
+        <div class="slide-box">
+          <h3>PostgreSQL 3NF</h3>
+          <p style="font-size:0.86rem;opacity:0.85;">مخطط إنتاجي كامل في <span class="mono">database/schema.sql</span> مع الفهارس وGIN وBRIN وRLS.</p>
+        </div>
+        <div class="slide-box">
+          <h3>Electron Desktop</h3>
+          <p style="font-size:0.86rem;opacity:0.85;">إعدادات جاهزة في <span class="mono">electron/</span> لتشغيل النظام كبرنامج سطح مكتب على Windows/Linux.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 5 -->
+    <section class="slide" data-slide="5">
+      <div class="slide-tag">الخطوة التالية</div>
+      <h2>ابدأ إدارة المخزن بكفاءة اليوم</h2>
+      <p class="slide-lead">النظام جاهز للاستخدام الفوري والتوسع السحابي لخدمة المرضى والأطقم الطبية في مستشفى أجا النموذجي.</p>
+      <div class="flex gap-3" style="justify-content:center;flex-wrap:wrap;">
+        <a href="page1.html" class="btn btn-lg" style="background:#fff;color:#0b5256;">فتح دليل الأصناف</a>
+        <a href="page4.html" class="btn btn-outline-light btn-lg">استعراض لوحة التقارير</a>
+        <a href="index.html" class="btn btn-outline-light btn-lg">العودة للصفحة الرئيسية</a>
+      </div>
+    </section>
+  </main>
+
+  <div class="deck-controls">
+    <button type="button" class="btn btn-outline-light btn-sm" id="prevSlideBtn">الشريحة السابقة</button>
+    <span style="font-size:0.78rem;opacity:0.78;">استخدم أسهم لوحة المفاتيح للتنقل</span>
+    <button type="button" class="btn btn-outline-light btn-sm" id="nextSlideBtn">الشريحة التالية</button>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/seed-data.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/storage.js"></script>
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      let current = 0;
+
+      function show(idx) {
+        current = (idx + slides.length) % slides.length;
+        slides.forEach((s, i) => s.classList.toggle('active', i === current));
+        document.getElementById('slideCounter').textContent = `${current + 1} / ${slides.length}`;
+        document.getElementById('deckProgress').style.width = `${((current + 1) / slides.length) * 100}%`;
+      }
+
+      document.getElementById('nextSlideBtn').addEventListener('click', () => show(current + 1));
+      document.getElementById('prevSlideBtn').addEventListener('click', () => show(current - 1));
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') show(current + 1);
+        if (e.key === 'ArrowRight') show(current - 1);
+      });
+
+      const items = window.StorageService.getAll('items');
+      const inbound = window.StorageService.getAll('inbound');
+      const outbound = window.StorageService.getAll('outbound');
+      const m = window.AnalyticsService.computeMetrics(items, inbound, outbound);
+
+      document.getElementById('slItems').textContent = new Intl.NumberFormat('ar-EG').format(m.totalItems);
+      document.getElementById('slValue').textContent = new Intl.NumberFormat('ar-EG').format(Math.round(m.totalValue)) + ' ج.م';
+      document.getElementById('slHealth').textContent = new Intl.NumberFormat('ar-EG').format(m.healthScore) + '%';
+
+      const entries = Object.entries(m.categoryTotals).map(([k, v]) => ({ k, u: v.units })).sort((a, b) => b.u - a.u).slice(0, 4);
+      const maxU = Math.max(...entries.map((e) => e.u), 1);
+      document.getElementById('slCategoryBars').innerHTML = entries.map((e) => `
+        <div style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px;">
+            <span>${e.k}</span><strong>${new Intl.NumberFormat('ar-EG').format(e.u)} وحدة</strong>
+          </div>
+          <div style="height:10px;border-radius:999px;background:rgba(255,255,255,0.16);overflow:hidden;">
+            <div style="height:100%;width:${Math.max(6, Math.round(e.u / maxU * 100))}%;background:linear-gradient(90deg,var(--emerald-400),var(--gold-400));"></div>
+          </div>
+        </div>
+      `).join('');
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تقرير المستلزمات والتحليلات | مستشفى أجا النموذجي</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body data-page="reports">
+  <header id="appHeader"></header>
+
+  <main>
+    <div class="page-header">
+      <div class="container page-header-inner">
+        <div>
+          <nav class="breadcrumb" aria-label="مسار التنقل">
+            <a href="index.html">الرئيسية</a>
+            <span>/</span>
+            <span>تقرير المستلزمات</span>
+          </nav>
+          <h1 class="page-title">
+            <span class="page-title-icon" data-icon="report"></span>
+            تقرير المستلزمات والتحليلات الكمية
+          </h1>
+          <p class="page-desc">إدارة كاملة للتقارير المحفوظة (إضافة، تعديل، حفظ، حذف، بحث) مع لوحة تحليلات ABC، أيام التغطية، الرسوم البيانية، وتقارير النواقص والصلاحية.</p>
+        </div>
+        <div class="page-actions">
+          <a href="slides.html" class="btn btn-secondary"><span data-icon="slides"></span> العرض التنفيذي</a>
+          <button type="button" class="btn btn-secondary" id="exportReportCsvBtn"><span data-icon="download"></span> تصدير التحليل CSV</button>
+          <button type="button" class="btn btn-secondary" onclick="window.print()"><span data-icon="print"></span> طباعة</button>
+          <button type="button" class="btn btn-primary" id="addReportBtn"><span data-icon="plus"></span> إنشاء تقرير جديد</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="container" style="padding-block: var(--space-6);">
+      <div id="printHeaderMount"></div>
+
+      <!-- Analytics KPIs -->
+      <section class="kpi-grid mb-6">
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">مؤشر سلامة المخزون</div>
+            <div class="kpi-value" id="repHealthScore">0%</div>
+            <div class="kpi-meta">نسبة الأصناف الآمنة</div>
+          </div>
+          <div class="kpi-icon green" data-icon="checkCircle"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">معدل دوران المخزون</div>
+            <div class="kpi-value" id="repTurnover">0</div>
+            <div class="kpi-meta">المنصرف / الرصيد الحالي</div>
+          </div>
+          <div class="kpi-icon teal" data-icon="trendingUp"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">نواقص ومنتهي الصلاحية</div>
+            <div class="kpi-value" id="repCriticalCount">0</div>
+            <div class="kpi-meta">يتطلب إجراء فوري</div>
+          </div>
+          <div class="kpi-icon red" data-icon="alert"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">التقارير المحفوظة</div>
+            <div class="kpi-value" id="repSavedCount">0</div>
+            <div class="kpi-meta">سجل تقرير موثق</div>
+          </div>
+          <div class="kpi-icon blue" data-icon="report"></div>
+        </div>
+      </section>
+
+      <!-- Charts Row -->
+      <section class="charts-grid mb-6">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title"><span data-icon="layers"></span> قيمة المخزون حسب التصنيف</h3>
+          </div>
+          <div class="card-body chart-box" id="chartCategoryValue"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title"><span data-icon="report"></span> توزيع حالة الأصناف وتصنيف ABC</h3>
+          </div>
+          <div class="card-body chart-box" id="chartStockStatus"></div>
+        </div>
+      </section>
+
+      <section class="card mb-6">
+        <div class="card-header">
+          <h3 class="card-title"><span data-icon="hospital"></span> استهلاك الأقسام الطبية (إجمالي الوحدات المنصرفة)</h3>
+        </div>
+        <div class="card-body" id="chartDeptUsage"></div>
+      </section>
+
+      <!-- Tabs: Saved Reports CRUD vs Live Analytical Matrix -->
+      <div class="flex items-center justify-between gap-3 mb-4" style="flex-wrap:wrap;">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="saved">إدارة التقارير المحفوظة</button>
+          <button type="button" class="tab-btn" data-tab="abc">التحليل الكمي (ABC وأيام التغطية)</button>
+          <button type="button" class="tab-btn" data-tab="alerts">تقرير النواقص والصلاحية</button>
+        </div>
+      </div>
+
+      <!-- Tab 1: Saved Reports CRUD -->
+      <section class="card" id="tabSaved">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <div class="search-box">
+              <span data-icon="search"></span>
+              <input type="search" id="reportSearchInput" class="form-control" placeholder="ابحث بعنوان التقرير، النوع، القسم، أو المُعِد...">
+            </div>
+            <select id="reportStatusFilter" class="form-control" aria-label="حالة التقرير">
+              <option value="">كل الحالات</option>
+              <option value="مسودة">مسودة</option>
+              <option value="قيد المراجعة">قيد المراجعة</option>
+              <option value="معتمد">معتمد</option>
+            </select>
+          </div>
+          <span class="badge badge-neutral" id="savedReportsBadge">0 تقرير</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>رقم التقرير</th>
+                <th>عنوان التقرير</th>
+                <th>النوع</th>
+                <th>القسم</th>
+                <th>التاريخ</th>
+                <th>المُعِد</th>
+                <th>الحالة</th>
+                <th class="no-print">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="savedReportsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tab 2: ABC Quantitative Analysis -->
+      <section class="card hidden" id="tabAbc">
+        <div class="card-header">
+          <h3 class="card-title"><span data-icon="trendingUp"></span> مصفوفة باريتو (ABC) ونقطة إعادة الطلب وأيام التغطية</h3>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>الكود</th>
+                <th>اسم الصنف</th>
+                <th>الفئة (ABC)</th>
+                <th>قيمة المخزون</th>
+                <th>النسبة من القيمة</th>
+                <th>مخزون الأمان</th>
+                <th>نقطة إعادة الطلب</th>
+                <th>أيام التغطية المتوقعة</th>
+              </tr>
+            </thead>
+            <tbody id="abcTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tab 3: Low Stock & Expiry Report -->
+      <section class="card hidden" id="tabAlerts">
+        <div class="card-header">
+          <h3 class="card-title"><span data-icon="alert"></span> قائمة الأصناف ذات الأولوية العاجلة (FEFO & Reorder)</h3>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>الكود</th>
+                <th>اسم الصنف</th>
+                <th>الرصيد / الحد الأدنى</th>
+                <th>تاريخ الانتهاء</th>
+                <th>الحالة</th>
+                <th>التوصية التشغيلية</th>
+              </tr>
+            </thead>
+            <tbody id="alertsReportBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Add / Edit Report Modal -->
+  <div class="modal-backdrop" id="reportModal">
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle">
+      <div class="modal-header">
+        <h3 class="modal-title" id="reportModalTitle"><span data-icon="report"></span> إنشاء تقرير جديد</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="UIService.closeModal('reportModal')"><span data-icon="close"></span></button>
+      </div>
+      <form id="reportForm" novalidate>
+        <div class="modal-body">
+          <input type="hidden" id="repIdField">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label class="form-label" for="repTitleField">عنوان التقرير <span class="req">*</span></label>
+              <input type="text" id="repTitleField" class="form-control" placeholder="مثال: تقرير استهلاك قسم الطوارئ - شهر ديسمبر" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="repTypeField">نوع التقرير <span class="req">*</span></label>
+              <select id="repTypeField" class="form-control" required>
+                <option value="ملخص المخزون">ملخص المخزون</option>
+                <option value="نواقص المخزون">نواقص المخزون</option>
+                <option value="قرب انتهاء الصلاحية">قرب انتهاء الصلاحية</option>
+                <option value="حركة الوارد والمنصرف">حركة الوارد والمنصرف</option>
+                <option value="استهلاك الأقسام">استهلاك الأقسام</option>
+                <option value="تحليل ABC الكمي">تحليل ABC الكمي</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="repDeptField">النطاق / القسم</label>
+              <select id="repDeptField" class="form-control"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="repDateField">تاريخ التقرير <span class="req">*</span></label>
+              <input type="date" id="repDateField" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="repAuthorField">مُعِد التقرير <span class="req">*</span></label>
+              <input type="text" id="repAuthorField" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="repStatusField">حالة الاعتماد</label>
+              <select id="repStatusField" class="form-control">
+                <option value="مسودة">مسودة</option>
+                <option value="قيد المراجعة">قيد المراجعة</option>
+                <option value="معتمد">معتمد</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="repSummaryField">ملخص النتائج والتوصيات <span class="req">*</span></label>
+              <textarea id="repSummaryField" class="form-control" placeholder="اكتب أهم الملاحظات والتوصيات لإدارة المستشفى..." required></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="UIService.closeModal('reportModal')">إلغاء</button>
+          <button type="submit" class="btn btn-primary"><span data-icon="save"></span> حفظ التقرير</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="appFooter"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/seed-data.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/pages/page4-reports.js"></script>
+</body>
+</html>

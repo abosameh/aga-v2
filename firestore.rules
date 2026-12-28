@@ -1,0 +1,67 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // قواعد أمان قاعدة بيانات مخزن المستلزمات الطبية — مستشفى أجا النموذجي
+    // ملاحظة: التطبيق يعمل على GitHub Pages باستخدام Firestore مباشرة.
+    // إذا قمت بتفعيل Firebase Authentication لاحقاً، يمكنك استبدال `isValidDoc()`
+    // بـ `request.auth != null && isValidDoc()`.
+
+    function isValidDoc() {
+      return request.resource.data is map && request.resource.data.size() > 0;
+    }
+
+    match /inventory_items/{itemId} {
+      allow read: if true;
+      allow create, update: if isValidDoc();
+      allow delete: if true;
+    }
+
+    match /inbound_movements/{docId} {
+      allow read: if true;
+      allow create, update: if isValidDoc();
+      allow delete: if true;
+    }
+
+    match /outbound_movements/{docId} {
+      allow read: if true;
+      allow create, update: if isValidDoc();
+      allow delete: if true;
+    }
+
+    match /saved_reports/{docId} {
+      allow read: if true;
+      allow create, update: if isValidDoc();
+      allow delete: if true;
+    }
+
+    match /inventory_audits/{docId} {
+      allow read: if true;
+      allow create, update: if isValidDoc();
+      allow delete: if true;
+    }
+
+    match /contact_messages/{docId} {
+      allow read: if true;
+      allow create, update: if isValidDoc();
+      allow delete: if true;
+    }
+
+    match /audit_events/{docId} {
+      allow read: if true;
+      allow create, update: if isValidDoc();
+      allow delete: if true;
+    }
+
+    match /hospital_users/{userId} {
+      allow read: if true;
+      allow create, update: if isValidDoc();
+      allow delete: if true;
+    }
+
+    // رفض الوصول لأي مجموعات أخرى غير معرفة بالنظام
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

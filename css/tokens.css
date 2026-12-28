@@ -1,0 +1,232 @@
+/**
+ * نظام إدارة مخزن المستلزمات الطبية — مستشفى أجا النموذجي
+ * طبقة الرموز التصميمية (Design Tokens) — بنية ثلاثية الطبقات:
+ * 1. Primitive (القيم الأساسية الخام)
+ * 2. Semantic (الرموز الدلالية حسب الوظيفة ودعم الوضع الليلي)
+ * 3. Component (رموز مخصصة للمكونات)
+ */
+
+:root {
+  /* =========================================================
+     1. PRIMITIVE TOKENS (القيم الأساسية)
+     ========================================================= */
+  /* Clinical Teal & Emerald Brand Scale */
+  --teal-50: #eef8f8;
+  --teal-100: #d5eeee;
+  --teal-200: #ade0e0;
+  --teal-300: #75cbcb;
+  --teal-400: #3cadad;
+  --teal-500: #1b8f8f;
+  --teal-600: #0b6e6e;
+  --teal-700: #0a5858;
+  --teal-800: #0a4647;
+  --teal-900: #0b393a;
+
+  /* Accent Emerald */
+  --emerald-400: #34c7b1;
+  --emerald-500: #0f9d8a;
+  --emerald-600: #0c7e6f;
+
+  /* Ministry Gold Accent */
+  --gold-100: #fbf3df;
+  --gold-400: #d9b05a;
+  --gold-500: #c89b3c;
+  --gold-600: #a67c27;
+
+  /* Slate Neutrals */
+  --slate-0: #ffffff;
+  --slate-25: #fafcfd;
+  --slate-50: #f3f7f8;
+  --slate-100: #e7eef1;
+  --slate-200: #d2dee3;
+  --slate-300: #b2c5cd;
+  --slate-400: #839ca6;
+  --slate-500: #5c7580;
+  --slate-600: #435a64;
+  --slate-700: #2f434c;
+  --slate-800: #1b2c35;
+  --slate-900: #0f1f28;
+  --slate-950: #08131a;
+
+  /* Status Primitives */
+  --green-50: #ecfdf5;
+  --green-600: #059669;
+  --green-700: #047857;
+  --amber-50: #fffbeb;
+  --amber-500: #f59e0b;
+  --amber-600: #d97706;
+  --amber-700: #b45309;
+  --red-50: #fef2f2;
+  --red-500: #ef4444;
+  --red-600: #dc2626;
+  --red-700: #b91c1c;
+  --blue-50: #eff6ff;
+  --blue-600: #2563eb;
+  --blue-700: #1d4ed8;
+
+  /* Typography */
+  --font-arabic: 'Cairo', 'Tajawal', 'Segoe UI', Tahoma, system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, SFMono-Regular, monospace;
+
+  --text-xs: 0.75rem;      /* 12px */
+  --text-sm: 0.875rem;     /* 14px */
+  --text-base: 0.96875rem; /* 15.5px */
+  --text-lg: 1.125rem;     /* 18px */
+  --text-xl: 1.25rem;      /* 20px */
+  --text-2xl: 1.5rem;      /* 24px */
+  --text-3xl: 1.875rem;    /* 30px */
+  --text-4xl: 2.375rem;    /* 38px */
+
+  /* Spacing Scale (4px base rhythm) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Radius */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.375rem;
+  --radius-full: 9999px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 150ms;
+  --duration-normal: 220ms;
+  --duration-slow: 360ms;
+
+  /* Layout */
+  --container-max: 1360px;
+  --navbar-height: 74px;
+  --z-base: 1;
+  --z-sticky: 40;
+  --z-dropdown: 60;
+  --z-modal: 90;
+  --z-toast: 120;
+
+  /* =========================================================
+     2. SEMANTIC TOKENS — LIGHT MODE (الوضع النهاري)
+     ========================================================= */
+  --color-bg: var(--slate-50);
+  --color-bg-subtle: var(--slate-100);
+  --color-surface: var(--slate-0);
+  --color-surface-elevated: var(--slate-0);
+  --color-surface-muted: var(--slate-25);
+  --color-surface-glass: rgba(255, 255, 255, 0.86);
+
+  --color-border: var(--slate-200);
+  --color-border-strong: var(--slate-300);
+  --color-divider: rgba(15, 31, 40, 0.08);
+
+  --color-text: var(--slate-900);
+  --color-text-secondary: var(--slate-600);
+  --color-text-muted: var(--slate-500);
+  --color-text-inverse: var(--slate-0);
+
+  --color-primary: var(--teal-600);
+  --color-primary-hover: var(--teal-700);
+  --color-primary-active: var(--teal-800);
+  --color-primary-soft: var(--teal-50);
+  --color-primary-border: var(--teal-200);
+
+  --color-accent: var(--emerald-500);
+  --color-accent-hover: var(--emerald-600);
+  --color-gold: var(--gold-500);
+  --color-gold-soft: var(--gold-100);
+
+  --color-success: var(--green-600);
+  --color-success-bg: var(--green-50);
+  --color-success-text: var(--green-700);
+  --color-warning: var(--amber-600);
+  --color-warning-bg: var(--amber-50);
+  --color-warning-text: var(--amber-700);
+  --color-danger: var(--red-600);
+  --color-danger-bg: var(--red-50);
+  --color-danger-text: var(--red-700);
+  --color-info: var(--blue-600);
+  --color-info-bg: var(--blue-50);
+  --color-info-text: var(--blue-700);
+
+  --shadow-xs: 0 1px 2px rgba(15, 31, 40, 0.05);
+  --shadow-sm: 0 2px 8px rgba(15, 31, 40, 0.06);
+  --shadow-md: 0 10px 26px rgba(15, 31, 40, 0.08);
+  --shadow-lg: 0 22px 48px rgba(11, 57, 58, 0.14);
+  --shadow-focus: 0 0 0 3px rgba(11, 110, 110, 0.22);
+
+  --hero-gradient: linear-gradient(135deg, #082e32 0%, #0b5256 48%, #0f766e 100%);
+
+  /* =========================================================
+     3. COMPONENT TOKENS (رموز المكونات)
+     ========================================================= */
+  --btn-height-sm: 36px;
+  --btn-height-md: 42px;
+  --btn-height-lg: 48px;
+  --input-height: 42px;
+  --card-padding: var(--space-5);
+  --table-row-hover: var(--teal-50);
+  --table-header-bg: var(--slate-50);
+  --scrim-bg: rgba(8, 19, 26, 0.56);
+}
+
+/* =========================================================
+   DARK MODE OVERRIDES (الوضع الليلي)
+   ========================================================= */
+[data-theme="dark"] {
+  --color-bg: #0b161d;
+  --color-bg-subtle: #112029;
+  --color-surface: #13232d;
+  --color-surface-elevated: #172b37;
+  --color-surface-muted: #0f1c24;
+  --color-surface-glass: rgba(19, 35, 45, 0.88);
+
+  --color-border: #233a47;
+  --color-border-strong: #325061;
+  --color-divider: rgba(255, 255, 255, 0.08);
+
+  --color-text: #eef5f7;
+  --color-text-secondary: #b9cdd6;
+  --color-text-muted: #8aa4b0;
+  --color-text-inverse: #08131a;
+
+  --color-primary: #27b1ac;
+  --color-primary-hover: #3bc7c1;
+  --color-primary-active: #1c9893;
+  --color-primary-soft: rgba(39, 177, 172, 0.14);
+  --color-primary-border: rgba(39, 177, 172, 0.34);
+
+  --color-accent: #34c7b1;
+  --color-accent-hover: #53d6c2;
+  --color-gold: #dfb65d;
+  --color-gold-soft: rgba(223, 182, 93, 0.15);
+
+  --color-success: #34d399;
+  --color-success-bg: rgba(16, 185, 129, 0.16);
+  --color-success-text: #6ee7b7;
+  --color-warning: #fbbf24;
+  --color-warning-bg: rgba(245, 158, 11, 0.16);
+  --color-warning-text: #fcd34d;
+  --color-danger: #f87171;
+  --color-danger-bg: rgba(239, 68, 68, 0.16);
+  --color-danger-text: #fca5a5;
+  --color-info: #60a5fa;
+  --color-info-bg: rgba(59, 130, 246, 0.16);
+  --color-info-text: #93c5fd;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 24px 52px rgba(0, 0, 0, 0.55);
+  --shadow-focus: 0 0 0 3px rgba(39, 177, 172, 0.32);
+
+  --hero-gradient: linear-gradient(135deg, #06181c 0%, #093237 50%, #0d4b4a 100%);
+  --table-row-hover: rgba(39, 177, 172, 0.08);
+  --table-header-bg: #0f1d25;
+  --scrim-bg: rgba(4, 10, 14, 0.72);
+}

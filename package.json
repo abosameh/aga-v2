@@ -1,0 +1,47 @@
+{
+  "name": "aga-hospital-inventory",
+  "version": "2.0.0",
+  "description": "نظام إدارة مخزن المستلزمات الطبية — مستشفى أجا النموذجي (وزارة الصحة والسكان)",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "npx --yes serve -l 4173 .",
+    "electron": "electron .",
+    "electron:build": "electron-builder",
+    "test:e2e": "node tests/e2e.mjs"
+  },
+  "keywords": [
+    "hospital",
+    "medical-inventory",
+    "rtl",
+    "arabic",
+    "electron",
+    "firebase"
+  ],
+  "author": "Aga Model Hospital - Ministry of Health and Population",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "eg.gov.mohp.aga.inventory",
+    "productName": "مخزن المستلزمات الطبية - مستشفى أجا النموذجي",
+    "files": [
+      "index.html",
+      "page*.html",
+      "slides.html",
+      "logo.png",
+      "css/**/*",
+      "js/**/*",
+      "electron/**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "logo.png"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "logo.png"
+    }
+  }
+}

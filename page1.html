@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>دليل الأصناف والمخزون | مستشفى أجا النموذجي</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body data-page="items">
+  <header id="appHeader"></header>
+
+  <main>
+    <div class="page-header">
+      <div class="container page-header-inner">
+        <div>
+          <nav class="breadcrumb" aria-label="مسار التنقل">
+            <a href="index.html">الرئيسية</a>
+            <span>/</span>
+            <span>دليل الأصناف والمخزون</span>
+          </nav>
+          <h1 class="page-title">
+            <span class="page-title-icon" data-icon="box"></span>
+            دليل الأصناف والمستلزمات الطبية
+          </h1>
+          <p class="page-desc">إدارة كاملة لجدول الأصناف (إضافة، تعديل، حفظ، حذف، بحث متقدم، ترتيب، وتصدير CSV) مع متابعة فورية لحدود إعادة الطلب وتواريخ الصلاحية.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-secondary" id="importItemsCsvBtn"><span data-icon="upload"></span> استيراد CSV</button>
+          <input type="file" id="importItemsCsvInput" accept=".csv,text/csv" hidden>
+          <button type="button" class="btn btn-secondary" id="exportItemsCsvBtn"><span data-icon="download"></span> تصدير CSV</button>
+          <button type="button" class="btn btn-danger-soft" id="deleteListBtn"><span data-icon="trash"></span> حذف القائمة</button>
+          <button type="button" class="btn btn-secondary" onclick="window.print()"><span data-icon="print"></span> طباعة</button>
+          <button type="button" class="btn btn-primary" id="addItemBtn"><span data-icon="plus"></span> إضافة صنف جديد</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="container" style="padding-block: var(--space-6);">
+      <div id="printHeaderMount"></div>
+
+      <!-- Store Departments / Ledgers Tabs -->
+      <section class="mb-6 no-print" aria-label="أقسام ودفاتر المخزن">
+        <div class="tabs" id="storeDeptTabs" role="tablist" style="width:100%;justify-content:flex-start;">
+          <!-- تُبنى التبويبات ديناميكياً من APP_CONFIG.storeDepts -->
+        </div>
+      </section>
+
+      <!-- KPI Strip -->
+      <section class="kpi-grid mb-6" aria-label="مؤشرات الأصناف">
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">إجمالي الأصناف</div>
+            <div class="kpi-value" id="kpiTotalItems">0</div>
+            <div class="kpi-meta">صنف مسجل بالدليل</div>
+          </div>
+          <div class="kpi-icon teal" data-icon="box"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">إجمالي الكميات المتاحة</div>
+            <div class="kpi-value" id="kpiTotalUnits">0</div>
+            <div class="kpi-meta">وحدة مخزنة فعلياً</div>
+          </div>
+          <div class="kpi-icon green" data-icon="checkCircle"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">قيمة المخزون الحالية</div>
+            <div class="kpi-value" id="kpiTotalValue" style="font-size:1.38rem;">0 ج.م</div>
+            <div class="kpi-meta">حسب سعر الوحدة المسجل</div>
+          </div>
+          <div class="kpi-icon blue" data-icon="trendingUp"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">أصناف تحتاج تدخل</div>
+            <div class="kpi-value" id="kpiAlertItems">0</div>
+            <div class="kpi-meta">نواقص أو قرب/انتهاء صلاحية</div>
+          </div>
+          <div class="kpi-icon amber" data-icon="alert"></div>
+        </div>
+      </section>
+
+      <!-- Main Data Grid Card -->
+      <section class="card">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <div class="search-box">
+              <span data-icon="search"></span>
+              <input type="search" id="itemSearchInput" class="form-control" placeholder="ابحث برقم الصفحة، اسم الصنف، الوحدة، الموقع، أو المورد...">
+            </div>
+            <select id="itemUnitFilter" class="form-control" aria-label="تصفية حسب الوحدة"></select>
+            <select id="itemStatusFilter" class="form-control" aria-label="تصفية حسب حالة الصنف">
+              <option value="">كل الحالات</option>
+              <option value="ok">متوفر</option>
+              <option value="low">حد إعادة الطلب</option>
+              <option value="out">نفد من المخزن</option>
+              <option value="expiring">قارب الانتهاء</option>
+              <option value="expired">منتهي الصلاحية</option>
+            </select>
+          </div>
+          <span class="badge badge-neutral" id="itemsResultCount">0 صنف</span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table" id="itemsTable" style="min-width: 980px;">
+            <thead>
+              <tr>
+                <th class="sortable" data-sort="code">رقم الصفحة</th>
+                <th class="sortable" data-sort="name">اسم الصنف</th>
+                <th class="sortable" data-sort="unit">الوحدة</th>
+                <th class="sortable" data-sort="openingQty">الرصيد الافتتاحي</th>
+                <th class="sortable" data-sort="inboundQty">الوارد</th>
+                <th class="sortable" data-sort="outboundQty">المنصرف</th>
+                <th class="sortable" data-sort="qty">الرصيد الحالي</th>
+                <th class="sortable" data-sort="unitPrice">سعر الوحدة</th>
+                <th class="sortable" data-sort="value">القيمة</th>
+                <th>حالة الصنف</th>
+                <th class="no-print">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="itemsTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="table-footer">
+          <span id="itemsPaginationInfo"></span>
+          <div class="pagination" id="itemsPagination"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Add / Edit Item Modal -->
+  <div class="modal-backdrop" id="itemModal">
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle">
+      <div class="modal-header">
+        <h3 class="modal-title" id="itemModalTitle"><span data-icon="box"></span> إضافة صنف جديد</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="UIService.closeModal('itemModal')" aria-label="إغلاق"><span data-icon="close"></span></button>
+      </div>
+      <form id="itemForm" novalidate>
+        <div class="modal-body">
+          <input type="hidden" id="itemIdField">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="itemStoreDeptField">القسم / نوع الدفتر <span class="req">*</span></label>
+              <select id="itemStoreDeptField" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="itemCodeField">رقم الصفحة <span class="req">*</span></label>
+              <input type="text" id="itemCodeField" class="form-control mono" placeholder="1" required>
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="itemNameField">اسم الصنف <span class="req">*</span></label>
+              <input type="text" id="itemNameField" class="form-control" placeholder="مثال: سرنجات أنسولين 100 وحدة" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="itemUnitField">الوحدة <span class="req">*</span></label>
+              <select id="itemUnitField" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="itemCategoryField">التصنيف</label>
+              <select id="itemCategoryField" class="form-control"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="itemOpeningQtyField">الرصيد الافتتاحي <span class="req">*</span></label>
+              <input type="number" id="itemOpeningQtyField" class="form-control" min="0" step="1" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="itemQtyField">الرصيد الحالي <span class="req">*</span></label>
+              <input type="number" id="itemQtyField" class="form-control" min="0" step="1" required>
+              <span class="form-hint" id="itemMovementHint"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="itemMinQtyField">حد إعادة الطلب <span class="req">*</span></label>
+              <input type="number" id="itemMinQtyField" class="form-control" min="0" step="1" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="itemPriceField">سعر الوحدة (ج.م) <span class="req">*</span></label>
+              <input type="number" id="itemPriceField" class="form-control" min="0" step="0.01" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="itemExpiryField">تاريخ الانتهاء</label>
+              <input type="date" id="itemExpiryField" class="form-control">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="itemLocationField">الموقع داخل المخزن</label>
+              <input type="text" id="itemLocationField" class="form-control" placeholder="مثال: مخزن A - رف 03">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="itemSupplierField">المورد الافتراضي</label>
+              <select id="itemSupplierField" class="form-control"></select>
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="itemNotesField">ملاحظات</label>
+              <textarea id="itemNotesField" class="form-control" placeholder="أي مواصفات أو تعليمات تخزين..."></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="UIService.closeModal('itemModal')">إلغاء</button>
+          <button type="submit" class="btn btn-primary"><span data-icon="save"></span> حفظ الصنف</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="appFooter"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/seed-data.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/pages/page1-items.js"></script>
+</body>
+</html>

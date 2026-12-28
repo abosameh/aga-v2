@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>حركات الخروج (أذون صرف) | مستشفى أجا النموذجي</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body data-page="outbound">
+  <header id="appHeader"></header>
+
+  <main>
+    <div class="page-header">
+      <div class="container page-header-inner">
+        <div>
+          <nav class="breadcrumb" aria-label="مسار التنقل">
+            <a href="index.html">الرئيسية</a>
+            <span>/</span>
+            <span>حركات الخروج</span>
+          </nav>
+          <h1 class="page-title">
+            <span class="page-title-icon" data-icon="arrowUp"></span>
+            حركات الخروج (أذون الصرف للأقسام)
+          </h1>
+          <p class="page-desc">تسجيل صرف المستلزمات الطبية لأقسام المستشفى مع تحقق تلقائي من كفاية الرصيد لمنع الصرف الزائد وتحديث الأرصدة لحظياً.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-secondary" id="exportOutboundCsvBtn"><span data-icon="download"></span> تصدير CSV</button>
+          <button type="button" class="btn btn-secondary" onclick="window.print()"><span data-icon="print"></span> طباعة</button>
+          <button type="button" class="btn btn-primary" id="addOutboundBtn"><span data-icon="plus"></span> تسجيل إذن صرف</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="container" style="padding-block: var(--space-6);">
+      <div id="printHeaderMount"></div>
+
+      <section class="kpi-grid mb-6">
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">عدد أذون الصرف</div>
+            <div class="kpi-value" id="kpiOutCount">0</div>
+            <div class="kpi-meta">إذن خروج معتمد</div>
+          </div>
+          <div class="kpi-icon blue" data-icon="arrowUp"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">إجمالي الوحدات المنصرفة</div>
+            <div class="kpi-value" id="kpiOutUnits">0</div>
+            <div class="kpi-meta">وحدة صُرفت للأقسام</div>
+          </div>
+          <div class="kpi-icon teal" data-icon="box"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">الأقسام المستفيدة</div>
+            <div class="kpi-value" id="kpiOutDepts">0</div>
+            <div class="kpi-meta">قسم طبي نشط</div>
+          </div>
+          <div class="kpi-icon green" data-icon="hospital"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">القسم الأعلى استهلاكاً</div>
+            <div class="kpi-value" id="kpiOutTopDept" style="font-size:1.05rem;">—</div>
+            <div class="kpi-meta">وفق إجمالي الوحدات</div>
+          </div>
+          <div class="kpi-icon amber" data-icon="trendingUp"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <div class="search-box">
+              <span data-icon="search"></span>
+              <input type="search" id="outboundSearchInput" class="form-control" placeholder="ابحث برقم الإذن، الصنف، القسم، أو المستلم...">
+            </div>
+            <select id="outboundDeptFilter" class="form-control" aria-label="تصفية حسب القسم"></select>
+          </div>
+          <span class="badge badge-info" id="outboundResultCount">0 حركة</span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>رقم الإذن</th>
+                <th>التاريخ</th>
+                <th>الصنف</th>
+                <th>الكمية المنصرفة</th>
+                <th>القسم المستفيد</th>
+                <th>المستلم</th>
+                <th>الغرض</th>
+                <th class="no-print">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="outboundTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Add / Edit Outbound Modal -->
+  <div class="modal-backdrop" id="outboundModal">
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="outboundModalTitle">
+      <div class="modal-header">
+        <h3 class="modal-title" id="outboundModalTitle"><span data-icon="arrowUp"></span> تسجيل إذن صرف جديد</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="UIService.closeModal('outboundModal')"><span data-icon="close"></span></button>
+      </div>
+      <form id="outboundForm" novalidate>
+        <div class="modal-body">
+          <input type="hidden" id="outIdField">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="outVoucherField">رقم الإذن <span class="req">*</span></label>
+              <input type="text" id="outVoucherField" class="form-control mono" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="outDateField">تاريخ الصرف <span class="req">*</span></label>
+              <input type="date" id="outDateField" class="form-control" required>
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="outItemField">الصنف الطبي <span class="req">*</span></label>
+              <select id="outItemField" class="form-control" required></select>
+              <span class="form-hint" id="outStockHint"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="outQtyField">الكمية المنصرفة <span class="req">*</span></label>
+              <input type="number" id="outQtyField" class="form-control" min="1" step="1" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="outDeptField">القسم المستفيد <span class="req">*</span></label>
+              <select id="outDeptField" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="outRecipientField">اسم المستلم <span class="req">*</span></label>
+              <input type="text" id="outRecipientField" class="form-control" placeholder="الطبيب أو التمريض المستلم" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="outPurposeField">الغرض من الصرف</label>
+              <input type="text" id="outPurposeField" class="form-control" placeholder="مثال: تغطية نوبتجية الطوارئ">
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="outNotesField">ملاحظات</label>
+              <textarea id="outNotesField" class="form-control"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="UIService.closeModal('outboundModal')">إلغاء</button>
+          <button type="submit" class="btn btn-primary"><span data-icon="save"></span> حفظ الإذن وخصم الرصيد</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Voucher Preview Modal -->
+  <div class="modal-backdrop" id="outVoucherPreviewModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title"><span data-icon="print"></span> معاينة إذن الصرف</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="UIService.closeModal('outVoucherPreviewModal')"><span data-icon="close"></span></button>
+      </div>
+      <div class="modal-body" id="outVoucherPreviewBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="UIService.closeModal('outVoucherPreviewModal')">إغلاق</button>
+        <button type="button" class="btn btn-primary" onclick="window.print()"><span data-icon="print"></span> طباعة الإذن</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="appFooter"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/seed-data.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/pages/page3-outbound.js"></script>
+</body>
+</html>

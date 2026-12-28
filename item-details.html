@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>دفتر الشطب - نموذج ٤ مخازن حكومة | مستشفى أجا النموذجي</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
+
+  <style>
+    /* Print setup for A4 Landscape */
+    @page {
+      size: A4 landscape;
+      margin: 8mm 10mm;
+    }
+
+    .ledger-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: var(--space-6) var(--space-4);
+    }
+
+    /* Paper sheet container matching A4 Landscape proportions */
+    .sheet {
+      width: 297mm;
+      max-width: 100%;
+      min-height: 194mm;
+      background: #ffffff;
+      color: #000000;
+      font-family: 'Amiri', 'Traditional Arabic', 'Times New Roman', Tahoma, Arial, sans-serif;
+      padding: 8mm 10mm 6mm 10mm;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Header Section (3 columns RTL) */
+    .form-header {
+      display: grid;
+      grid-template-columns: 1fr 1.1fr 1fr;
+      align-items: start;
+      margin-bottom: 6px;
+      line-height: 1.5;
+    }
+
+    .header-right {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .header-center {
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      padding-top: 14px;
+    }
+
+    .form-title {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin: 0;
+      line-height: 1.1;
+      color: #000;
+    }
+
+    .header-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .form-model {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      align-self: flex-end;
+    }
+
+    .field-row {
+      display: flex;
+      align-items: baseline;
+      width: 100%;
+      max-width: 245px;
+      gap: 4px;
+    }
+
+    .field-label {
+      white-space: nowrap;
+    }
+
+    .field-line {
+      flex: 1;
+      border-bottom: 1px dotted #000;
+      min-height: 23px;
+      padding: 0 4px;
+      font-weight: 400;
+      font-size: 16.5px;
+      outline: none;
+    }
+
+    .field-line-solid {
+      flex: 1;
+      border-bottom: 1px solid #222;
+      min-height: 23px;
+      padding: 0 4px;
+      font-weight: 400;
+      font-size: 16.5px;
+      outline: none;
+    }
+
+    /* Main Ledger Table */
+    .table-wrapper {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table.ledger-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      border: 2px solid #000;
+      direction: rtl;
+    }
+
+    /* Header cells */
+    table.ledger-table thead th {
+      border-bottom: 1.5px solid #000;
+      border-left: 1.5px solid #000;
+      font-weight: 700;
+      font-size: 16px;
+      text-align: center;
+      vertical-align: middle;
+      padding: 3px 2px;
+      background-color: #fff;
+      line-height: 1.25;
+    }
+
+    table.ledger-table thead tr:first-child th {
+      height: 30px;
+    }
+
+    table.ledger-table thead tr:nth-child(2) th {
+      height: 26px;
+      font-size: 15px;
+    }
+
+    /* Sub-header thin divider inside "الكمية المنصرفة" */
+    .sub-col-divider {
+      border-left: 0.75px solid #333 !important;
+    }
+
+    /* Body rows */
+    table.ledger-table tbody td {
+      height: 21.5px;
+      border-bottom: 0.75px solid #333;
+      border-left: 1.5px solid #000;
+      padding: 0 3px;
+      font-size: 14px;
+      text-align: center;
+      vertical-align: middle;
+      outline: none;
+      white-space: nowrap;
+      overflow: hidden;
+      color: #000;
+    }
+
+    /* Currency split sub-columns (thin inner line) */
+    table.ledger-table tbody td.curr-left {
+      border-left: 1.5px solid #000;
+    }
+
+    table.ledger-table tbody td.curr-right {
+      border-left: 0.75px solid #333;
+    }
+
+    /* Keep thick right/left outer edges */
+    table.ledger-table th:last-child,
+    table.ledger-table td:last-child {
+      border-left: none;
+    }
+
+    /* Last row bottom border matches outer border */
+    table.ledger-table tbody tr:last-child td {
+      border-bottom: 2px solid #000;
+    }
+
+    /* Subtle hover highlight for editing on screen */
+    [contenteditable="true"]:focus {
+      background-color: #f3f4f6;
+      outline: none;
+    }
+
+    /* Footer Section */
+    .form-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-top: 6px;
+      font-size: 13px;
+      line-height: 1.35;
+      color: #000;
+    }
+
+    .footer-right {
+      text-align: right;
+      font-weight: 400;
+    }
+
+    .footer-left {
+      text-align: left;
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+    }
+
+    .stamp-box {
+      width: 18px;
+      height: 18px;
+      border: 1px solid #000;
+      display: inline-grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 1px;
+      padding: 1px;
+    }
+
+    .stamp-box span {
+      background: #000;
+      display: block;
+    }
+
+    .stamp-box span.w {
+      background: #fff;
+    }
+
+    /* Pretty table on screen only (print stays plain B&W) */
+    @media screen {
+      .table-wrapper {
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.10);
+        max-height: 68vh;
+        overflow-y: auto;
+        background: #fff;
+      }
+      table.ledger-table thead th {
+        background: linear-gradient(180deg, #243b57, #16283f);
+        color: #fff;
+        position: sticky;
+        top: 0;
+        z-index: 3;
+      }
+      table.ledger-table thead tr:nth-child(2) th {
+        top: 29px;
+      }
+      table.ledger-table tbody tr:nth-child(even) td {
+        background: #f8fafc;
+      }
+      table.ledger-table tbody tr:hover td {
+        background: #dbeafe;
+      }
+      table.ledger-table tbody tr.opening-row td {
+        background: #fef3c7;
+        font-weight: 700;
+      }
+      [contenteditable="true"]:focus {
+        background-color: #eff6ff;
+        box-shadow: inset 0 0 0 2px #2563eb;
+      }
+    }
+
+    /* Print Styles */
+    @media print {
+      body {
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      #appHeader,
+      #appFooter,
+      .page-header,
+      .no-print {
+        display: none !important;
+      }
+
+      .ledger-stage {
+        padding: 0 !important;
+      }
+
+      .sheet {
+        width: 100%;
+        min-height: auto;
+        padding: 0;
+        box-shadow: none;
+        border-radius: 0;
+      }
+
+      .table-wrapper {
+        overflow: visible;
+        max-height: none;
+        border: none;
+        box-shadow: none;
+        border-radius: 0;
+      }
+
+      table.ledger-table thead th {
+        background: #ffffff !important;
+        color: #000000 !important;
+        position: static;
+      }
+
+      table.ledger-table tbody td {
+        background: #ffffff !important;
+      }
+
+      [contenteditable="true"]:focus {
+        background-color: transparent !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body data-page="items">
+  <header id="appHeader"></header>
+
+  <main>
+    <div class="page-header no-print">
+      <div class="container page-header-inner">
+        <div>
+          <nav class="breadcrumb" aria-label="مسار التنقل">
+            <a href="index.html">الرئيسية</a>
+            <span>/</span>
+            <a href="page1.html">دليل الأصناف والمخزون</a>
+            <span>/</span>
+            <span>دفتر الشطب (نموذج ٤)</span>
+          </nav>
+          <h1 class="page-title">
+            <span class="page-title-icon" data-icon="fileText"></span>
+            تفاصيل الصنف — دفتر الشطب
+          </h1>
+          <p class="page-desc">نموذج (٤) مخازن حكومة القابل للطباعة والتعديل المباشر مع جلب الرصيد الافتتاحي وحركات الإدخال والصرف تلقائياً.</p>
+        </div>
+        <div class="page-actions">
+          <a href="page1.html" class="btn btn-secondary"><span data-icon="arrowRight"></span> العودة لدليل الأصناف</a>
+          <button type="button" class="btn btn-primary" onclick="window.print()"><span data-icon="print"></span> طباعة النموذج</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ledger-stage">
+      <!-- Printable Sheet -->
+      <div class="sheet">
+        <!-- 1. Header Section (3 columns RTL) -->
+        <header class="form-header">
+          <!-- Right Column -->
+          <div class="header-right">
+            <div class="field-row">
+              <span class="field-label">اسم الجهة :</span>
+              <span class="field-line" id="ledger-entity" contenteditable="true">مستشفى أجا النموذجي</span>
+            </div>
+            <div class="field-row">
+              <span class="field-label">مخـــــــزن :</span>
+              <span class="field-line" id="ledger-store" contenteditable="true">مستلزمات المجاني</span>
+            </div>
+            <div class="field-row">
+              <span class="field-label">اسم الصنف :</span>
+              <span class="field-line" id="ledger-item-name" contenteditable="true"></span>
+            </div>
+            <div class="field-row">
+              <span class="field-label">رقم الصنف :</span>
+              <span class="field-line" id="ledger-item-number" contenteditable="true"></span>
+            </div>
+          </div>
+
+          <!-- Center Column -->
+          <div class="header-center">
+            <h1 class="form-title">دفتر الشطب</h1>
+          </div>
+
+          <!-- Left Column -->
+          <div class="header-left">
+            <div class="form-model">(نموذج « ٤ » مخازن حكومة)</div>
+            <div class="field-row">
+              <span class="field-label">(*) حالة الصنف :</span>
+              <span class="field-line-solid" id="ledger-item-status" contenteditable="true">جيدة</span>
+            </div>
+            <div class="field-row">
+              <span class="field-label">الوحــــــــــدة :</span>
+              <span class="field-line-solid" id="ledger-item-unit" contenteditable="true"></span>
+            </div>
+          </div>
+        </header>
+
+        <!-- 2. Main Table -->
+        <div class="table-wrapper">
+          <table class="ledger-table" id="ledgerTable">
+            <colgroup>
+              <!-- التاريخ -->
+              <col style="width: 7%;">
+              <!-- رقم الإذن -->
+              <col style="width: 6.5%;">
+              <!-- وارد من / منصرف إلى -->
+              <col style="width: 17.5%;">
+              <!-- الكمية المضافة -->
+              <col style="width: 7.5%;">
+              <!-- الكمية المنصرفة: فعلى -->
+              <col style="width: 8%;">
+              <!-- الكمية المنصرفة: صرفيات أخرى (**) -->
+              <col style="width: 8.5%;">
+              <!-- الرصيد -->
+              <col style="width: 8%;">
+              <!-- سعر الوحدة: جنيه / قرش -->
+              <col style="width: 6%;">
+              <col style="width: 3%;">
+              <!-- القيمة: جنيه / قرش -->
+              <col style="width: 7%;">
+              <col style="width: 3%;">
+              <!-- ملاحظات: رقم الشطب / عرض الإذن -->
+              <col style="width: 9%;">
+              <col style="width: 9%;">
+            </colgroup>
+            <thead>
+              <tr>
+                <th rowspan="2">التاريخ</th>
+                <th rowspan="2">رقم الإذن</th>
+                <th rowspan="2">وارد من / منصرف إلى</th>
+                <th rowspan="2">الكمية<br>المضافة</th>
+                <th colspan="2" style="border-bottom: 0.75px solid #333;">الكمية المنصرفة</th>
+                <th rowspan="2">الرصيد</th>
+                <th rowspan="2" colspan="2">سعر الوحدة</th>
+                <th rowspan="2" colspan="2">القيمة</th>
+                <th colspan="2" style="border-bottom: 0.75px solid #333;">ملاحظات</th>
+              </tr>
+              <tr>
+                <th class="sub-col-divider">فعلى</th>
+                <th>صرفيات أخرى <span style="font-size: 10px;">(**)</span></th>
+                <th class="sub-col-divider">رقم الشطب</th>
+                <th>عرض الإذن</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody">
+              <!-- 26 empty editable rows generated via JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 4. Footer Section -->
+        <footer class="form-footer">
+          <div class="footer-right">
+            <div>* جديد - مستعمل - قابل للإصلاح - كهنة أو خردة .</div>
+            <div>** عجز - فقد وتلف - بيع - إهداءات ليست النشاط الرئيسى للجهة .</div>
+          </div>
+          <div class="footer-left">
+            <span>الهيئة العامة لشئون المطابع الأميرية</span>
+            <span class="stamp-box" aria-hidden="true">
+              <span></span><span class="w"></span><span></span>
+              <span class="w"></span><span></span><span class="w"></span>
+              <span></span><span class="w"></span><span></span>
+            </span>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </main>
+
+  <div id="appFooter"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/seed-data.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      if (window.UI_ICONS) {
+        document.querySelectorAll('[data-icon]').forEach((el) => {
+          el.innerHTML = window.UI_ICONS.icon(el.dataset.icon);
+        });
+      }
+
+      /**
+       * Generates 26 uniform empty editable rows for the ledger table.
+       */
+      function buildRows(totalRows = 26) {
+        const tbody = document.getElementById('ledgerBody');
+        tbody.innerHTML = '';
+
+        for (let i = 0; i < totalRows; i++) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td contenteditable="true"></td>
+            <td contenteditable="true"></td>
+            <td contenteditable="true" style="text-align: right; padding-right: 4px;"></td>
+            <td contenteditable="true"></td>
+            <td contenteditable="true" class="sub-col-divider"></td>
+            <td contenteditable="true"></td>
+            <td contenteditable="true"></td>
+            <td contenteditable="true" class="curr-right"></td>
+            <td contenteditable="true" class="curr-left"></td>
+            <td contenteditable="true" class="curr-right"></td>
+            <td contenteditable="true" class="curr-left"></td>
+            <td contenteditable="true" class="curr-right"></td>
+            <td class="curr-left"></td>
+          `;
+          tbody.appendChild(tr);
+        }
+      }
+
+      function normalizeItemName(s) {
+        return String(s || '')
+          .replace(/[أإآ]/g, 'ا')
+          .replace(/ى/g, 'ي')
+          .replace(/ة/g, 'ه')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function parseLedgerDate(inv) {
+        const raw = String(inv.date || inv.requestDate || inv.createdAt || '')
+          .replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c))
+          .replace(/[۰-۹]/g, (c) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c))
+          .trim();
+        if (!raw) return null;
+        let m = raw.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+        if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+        m = raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+        if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+        const d = new Date(raw);
+        return Number.isNaN(d.getTime()) ? null : d;
+      }
+
+      function setMoneyCells(poundsCell, piastersCell, amount) {
+        const totalCents = Math.round((parseFloat(amount) || 0) * 100);
+        poundsCell.textContent = Math.floor(totalCents / 100);
+        piastersCell.textContent = String(totalCents % 100).padStart(2, '0');
+      }
+
+      function safeDecode(val) {
+        let s = String(val ?? '');
+        if (/%[0-9A-Fa-f]{2}/.test(s)) {
+          try { s = decodeURIComponent(s); } catch (_) {}
+        }
+        return s;
+      }
+
+      function fillLedgerHeader() {
+        const params = new URLSearchParams(window.location.search);
+        const id = params.get('id');
+        const name = safeDecode(params.get('name'));
+        const code = safeDecode(params.get('code'));
+        const dept = safeDecode(params.get('dept'));
+        const unit = safeDecode(params.get('unit'));
+        const opening = params.get('opening');
+        const qty = params.get('qty');
+        const price = params.get('price');
+
+        if (id && name) {
+          const storedItem = window.StorageService ? window.StorageService.getById('items', id) : null;
+          const displayName = (storedItem && storedItem.name) || name;
+          const displayCode = (storedItem && storedItem.code) || code || '';
+          const displayUnit = (storedItem && storedItem.unit) || unit || '';
+          const displayDept = (storedItem && storedItem.storeDept) || dept || '';
+
+          document.getElementById('ledger-item-name').textContent = displayName;
+          document.getElementById('ledger-item-number').textContent = displayCode;
+          document.getElementById('ledger-item-unit').textContent = displayUnit;
+          if (displayDept) {
+            document.getElementById('ledger-store').textContent = displayDept;
+          }
+
+          const item = storedItem ? {
+            ...storedItem,
+            openingQty: opening !== null && opening !== '' ? Number(opening) : storedItem.openingQty,
+          } : {
+            id,
+            name: displayName,
+            code: displayCode,
+            storeDept: displayDept,
+            unit: displayUnit,
+            openingQty: opening ? Number(opening) : 0,
+            qty: qty ? Number(qty) : 0,
+            unitPrice: price ? parseFloat(price) : 0,
+          };
+          fillLedgerRows(item);
+          return;
+        }
+
+        if (!id) return;
+
+        // Look up in StorageService first
+        const fromStorage = window.StorageService ? window.StorageService.getById('items', id) : null;
+        if (fromStorage) {
+          document.getElementById('ledger-item-name').textContent = fromStorage.name || '';
+          document.getElementById('ledger-item-number').textContent = fromStorage.code || '';
+          document.getElementById('ledger-item-unit').textContent = fromStorage.unit || '';
+          if (fromStorage.storeDept) {
+            document.getElementById('ledger-store').textContent = fromStorage.storeDept;
+          }
+          fillLedgerRows(fromStorage);
+          return;
+        }
+
+        // Legacy fallback
+        if (!/^(MED|ITEM|MOV|INV|ITM)-/.test(id)) {
+          document.getElementById('ledger-item-name').textContent = id;
+        }
+        let items = [];
+        try { items = JSON.parse(localStorage.getItem('med_inv_items') || '[]'); } catch (e) { items = []; }
+        const wanted = normalizeItemName(id);
+        const index = items.findIndex((it) =>
+          it.name === id || it.id === id ||
+          normalizeItemName(it.name) === wanted ||
+          normalizeItemName(String(it.name || '').replace(/\([^)]*\)/g, '')) === wanted
+        );
+        if (index === -1) return;
+        document.getElementById('ledger-item-name').textContent = items[index].name;
+        document.getElementById('ledger-item-number').textContent = items[index].code || (index + 1);
+        document.getElementById('ledger-item-unit').textContent = items[index].unit || '';
+        fillLedgerRows(items[index]);
+      }
+
+      function fillLedgerRows(item) {
+        const inboundLines = [];
+
+        // Build lookup for saved vouchers in med_inv_invoices (for shatbNo & invoice id)
+        let invoices = [];
+        try { invoices = JSON.parse(localStorage.getItem('med_inv_invoices') || '[]'); } catch (e) { invoices = []; }
+        const invoiceById = new Map(invoices.map((inv) => [String(inv.id), inv]));
+        const invoiceByNo = new Map(invoices.map((inv) => [String(inv.invoiceNo || ''), inv]));
+
+        // Fetch saved inbound movements from Page 2 (StorageService 'inbound')
+        const seenInboundIds = new Set();
+        const seenSignatures = new Set();
+        if (window.StorageService) {
+          const inbound = window.StorageService.getAll('inbound').filter(
+            (m) => m.itemId === item.id || (item.name && m.itemName === item.name)
+          );
+          inbound.forEach((m) => {
+            const voucherNo = m.voucherNo || m.docNo || m.invoiceNo || '';
+            const date = m.date || String(m.createdAt || '').slice(0, 10);
+            const qty = Number(m.qty || 0);
+            const price = Number(m.unitPrice ?? item.unitPrice ?? 0);
+            const linkedInv = (m.invoiceId && invoiceById.get(String(m.invoiceId))) || invoiceByNo.get(String(voucherNo)) || null;
+            const shatbNo = m.shatbNo ||
+              (linkedInv && linkedInv.shatbNo) ||
+              (/^شطب\s+/.test(String(m.batchNo || '')) ? String(m.batchNo).replace(/^شطب\s+/, '') : '');
+            const invoiceId = m.invoiceId || (linkedInv && linkedInv.id) || '';
+
+            seenInboundIds.add(String(m.id || ''));
+            seenSignatures.add(`${date}|${voucherNo}|${qty}|${price}`);
+            inboundLines.push({
+              date,
+              voucherNo,
+              supplier: m.supplier || '',
+              qty,
+              price,
+              shatbNo,
+              invoiceId,
+              createdAt: m.createdAt || '',
+            });
+          });
+        }
+
+        // Also include legacy med_inv_invoices only if not already synced to StorageService 'inbound'
+        invoices.forEach((inv) => {
+          (inv.items || []).forEach((line, idx) => {
+            if (line.itemId === item.id || line.itemName === item.name) {
+              const recId = `${inv.id}-L${idx + 1}`;
+              const date = inv.date || inv.requestDate || String(inv.createdAt || '').slice(0, 10);
+              const voucherNo = inv.invoiceNo || inv.voucherNo || '';
+              const qty = Number(line.quantity || 0);
+              const price = parseFloat(line.price) || 0;
+              const sig = `${date}|${voucherNo}|${qty}|${price}`;
+              if (seenInboundIds.has(recId) || seenSignatures.has(sig)) return;
+              inboundLines.push({
+                date,
+                voucherNo,
+                supplier: inv.supplier || inv.storeName || inv.store || '',
+                qty,
+                price,
+                shatbNo: inv.shatbNo || '',
+                invoiceId: inv.id || '',
+                createdAt: inv.createdAt || '',
+              });
+            }
+          });
+        });
+
+        inboundLines.sort((a, b) => {
+          const da = parseLedgerDate(a);
+          const db = parseLedgerDate(b);
+          const ta = da ? da.getTime() : 0;
+          const tb = db ? db.getTime() : 0;
+          if (ta !== tb) return ta - tb;
+          return String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+        });
+
+        buildRows(Math.max(26, inboundLines.length + 1));
+        const rows = document.getElementById('ledgerBody').rows;
+        const opening = Number(item.openingQty ?? item.quantity ?? item.qty ?? 0) || 0;
+
+        // First row only: "الرصيد الافتتاحي" in bold red + opening balance in "الرصيد"
+        rows[0].classList.add('opening-row');
+        const openingFromTo = rows[0].children[2];
+        openingFromTo.textContent = 'الرصيد الافتتاحي';
+        openingFromTo.style.color = '#dc2626';
+        openingFromTo.style.fontWeight = 'bold';
+        rows[0].children[6].textContent = opening;
+
+        // Remaining rows: Page 2 inbound records with running balance and القيمة = سعر الوحدة × الرصيد
+        let balance = opening;
+        inboundLines.forEach((mv, i) => {
+          const cells = rows[i + 1].children;
+          balance += mv.qty;
+          cells[0].textContent = mv.date;
+          cells[1].textContent = mv.voucherNo;
+          cells[2].textContent = mv.supplier;
+          cells[2].style.textAlign = 'right';
+          cells[3].textContent = mv.qty;
+          cells[6].textContent = balance;
+          setMoneyCells(cells[7], cells[8], mv.price);
+          setMoneyCells(cells[9], cells[10], mv.price * balance);
+          cells[11].textContent = mv.shatbNo || '';
+          cells[12].innerHTML = '';
+          if (mv.invoiceId || mv.voucherNo) {
+            const showBtn = document.createElement('button');
+            showBtn.type = 'button';
+            showBtn.className = 'no-print';
+            showBtn.textContent = '👁 عرض';
+            showBtn.title = 'عرض إذن الإضافة المحفوظ';
+            showBtn.style.cssText = 'font-size:12px; padding:1px 8px; border:1px solid #2563eb; border-radius:4px; background:#eff6ff; color:#1d4ed8; font-weight:700; cursor:pointer;';
+            showBtn.addEventListener('click', (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const param = mv.invoiceId
+                ? 'invoice=' + encodeURIComponent(mv.invoiceId)
+                : 'voucher=' + encodeURIComponent(mv.voucherNo);
+              window.location.href = 'page2.html?' + param;
+            });
+            cells[12].appendChild(showBtn);
+          }
+        });
+      }
+
+      buildRows();
+      fillLedgerHeader();
+    })();
+  </script>
+</body>
+</html>

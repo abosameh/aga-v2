@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة الإدارة والمستخدمين وربط Firebase | مستشفى أجا النموذجي</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body data-page="admin">
+  <header id="appHeader"></header>
+
+  <main>
+    <div class="page-header">
+      <div class="container page-header-inner">
+        <div>
+          <nav class="breadcrumb" aria-label="مسار التنقل">
+            <a href="index.html">الرئيسية</a>
+            <span>/</span>
+            <span>لوحة الإدارة والتحكم</span>
+          </nav>
+          <h1 class="page-title">
+            <span class="page-title-icon" data-icon="shield"></span>
+            لوحة الإدارة: المستخدمون والصلاحيات وربط Firebase
+          </h1>
+          <p class="page-desc">إضافة حسابات المستخدمين، التحكم الدقيق في الصلاحيات (RBAC)، ومزامنة قاعدة البيانات السحابية مع Firebase للاستضافة على GitHub Pages.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-secondary" id="adminBackupBtn"><span data-icon="download"></span> نسخة احتياطية JSON</button>
+          <button type="button" class="btn btn-primary" id="addUserBtn"><span data-icon="plus"></span> إضافة مستخدم جديد</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="container" style="padding-block: var(--space-6);">
+      <!-- Permission Warning Banner (shown when logged-in user lacks canManageUsers) -->
+      <div id="adminAccessBanner" class="card mb-6" style="display:none;border-color:var(--color-warning);background:var(--color-warning-soft);">
+        <div class="card-body flex items-center justify-between gap-4" style="flex-wrap:wrap;">
+          <div class="flex items-center gap-3">
+            <span data-icon="lock"></span>
+            <div>
+              <div class="fw-bold">وضع المعاينة المقيدة</div>
+              <div class="text-secondary" style="font-size:0.86rem;">حسابك الحالي لا يملك صلاحية إدارة المستخدمين. سجّل الدخول بحساب مدير المخزن (admin) للتعديل.</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="UIService.openLoginModal()">تبديل الحساب</button>
+        </div>
+      </div>
+
+      <!-- KPI Strip -->
+      <section class="kpi-grid mb-6" aria-label="مؤشرات الإدارة">
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">إجمالي المستخدمين</div>
+            <div class="kpi-value" id="kpiTotalUsers">0</div>
+            <div class="kpi-meta">حساب مسجل بالنظام</div>
+          </div>
+          <div class="kpi-icon teal" data-icon="user"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">الحسابات النشطة</div>
+            <div class="kpi-value" id="kpiActiveUsers">0</div>
+            <div class="kpi-meta">مسموح لها بالدخول</div>
+          </div>
+          <div class="kpi-icon green" data-icon="checkCircle"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">مدراء النظام</div>
+            <div class="kpi-value" id="kpiAdminsCount">0</div>
+            <div class="kpi-meta">صلاحيات إدارة كاملة</div>
+          </div>
+          <div class="kpi-icon blue" data-icon="shield"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">حالة Firebase السحابية</div>
+            <div class="kpi-value" id="kpiFirebaseStatus" style="font-size:1.15rem;">وضع محلي</div>
+            <div class="kpi-meta" id="kpiFirebaseMeta">جاهز للربط عبر GitHub Pages</div>
+          </div>
+          <div class="kpi-icon amber" data-icon="database"></div>
+        </div>
+      </section>
+
+      <!-- Admin Tabs -->
+      <div class="tabs mb-6" id="adminTabs" role="tablist">
+        <button type="button" role="tab" aria-selected="true" class="tab-btn active" data-tab="users">
+          <span data-icon="user"></span> المستخدمون والصلاحيات
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="tab-btn" data-tab="firebase">
+          <span data-icon="database"></span> ربط Firebase (GitHub Pages)
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="tab-btn" data-tab="events">
+          <span data-icon="clock"></span> سجل النشاط والأحداث
+        </button>
+      </div>
+
+      <!-- TAB 1: Users & Permissions -->
+      <section id="tabPanelUsers" class="card">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <div class="search-box">
+              <span data-icon="search"></span>
+              <input type="search" id="userSearchInput" class="form-control" placeholder="ابحث بالاسم، اسم الدخول، أو المسمى الوظيفي...">
+            </div>
+            <select id="userRoleFilter" class="form-control" aria-label="تصفية حسب الدور">
+              <option value="">كل الأدوار</option>
+              <option value="admin">مدير المخزن</option>
+              <option value="storekeeper">أمين مخزن</option>
+              <option value="auditor">لجنة الجرد والمراجعة</option>
+              <option value="viewer">عرض فقط</option>
+            </select>
+          </div>
+          <span class="badge badge-neutral" id="usersResultCount">0 مستخدم</span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>المستخدم والمسمى</th>
+                <th>اسم الدخول</th>
+                <th>الدور الوظيفي</th>
+                <th>الصلاحيات التفصيلية</th>
+                <th>الحالة</th>
+                <th class="no-print">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 2: Firebase Cloud Connection -->
+      <section id="tabPanelFirebase" style="display:none;">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><span data-icon="database"></span> إعدادات مشروع Firebase (Firestore)</h2>
+              <span class="badge badge-neutral" id="fbStatusBadge">غير متصل</span>
+            </div>
+            <div class="card-body">
+              <form id="firebaseConfigForm" novalidate>
+                <div class="form-grid">
+                  <div class="form-group full">
+                    <label class="form-label" for="fbApiKey">API Key <span class="req">*</span></label>
+                    <input type="text" id="fbApiKey" class="form-control mono" placeholder="AIzaSy..." required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="fbProjectId">Project ID <span class="req">*</span></label>
+                    <input type="text" id="fbProjectId" class="form-control mono" placeholder="my-hospital-app" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="fbAuthDomain">Auth Domain</label>
+                    <input type="text" id="fbAuthDomain" class="form-control mono" placeholder="my-hospital-app.firebaseapp.com">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="fbStorageBucket">Storage Bucket</label>
+                    <input type="text" id="fbStorageBucket" class="form-control mono" placeholder="my-hospital-app.appspot.com">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="fbSenderId">Messaging Sender ID</label>
+                    <input type="text" id="fbSenderId" class="form-control mono" placeholder="1234567890">
+                  </div>
+                  <div class="form-group full">
+                    <label class="form-label" for="fbAppId">App ID</label>
+                    <input type="text" id="fbAppId" class="form-control mono" placeholder="1:1234567890:web:abcdef">
+                  </div>
+                  <div class="form-group">
+                    <label class="flex items-center gap-2" style="cursor:pointer;">
+                      <input type="checkbox" id="fbEnabled">
+                      <span class="fw-bold">تفعيل الاتصال بـ Firebase</span>
+                    </label>
+                  </div>
+                  <div class="form-group">
+                    <label class="flex items-center gap-2" style="cursor:pointer;">
+                      <input type="checkbox" id="fbAutoSync" checked>
+                      <span class="fw-bold">مزامنة تلقائية عند كل حفظ/تعديل</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="flex gap-2 mt-6" style="flex-wrap:wrap;">
+                  <button type="submit" class="btn btn-primary"><span data-icon="checkCircle"></span> حفظ واختبار الاتصال</button>
+                  <button type="button" class="btn btn-secondary" id="fbPushBtn"><span data-icon="upload"></span> رفع البيانات المحلية للسحابة</button>
+                  <button type="button" class="btn btn-secondary" id="fbPullBtn"><span data-icon="download"></span> جلب البيانات من السحابة</button>
+                  <button type="button" class="btn btn-ghost" id="fbCopySnippetBtn"><span data-icon="save"></span> نسخ كود firebase-config.js</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><span data-icon="info"></span> دليل الربط مع GitHub Pages و Firebase</h2>
+            </div>
+            <div class="card-body">
+              <ol style="padding-right:1.2rem;line-height:1.9;font-size:0.9rem;color:var(--color-text-secondary);">
+                <li>افتح <strong>Firebase Console</strong> وأنشئ مشروعاً جديداً ثم فعّل <strong>Firestore Database</strong>.</li>
+                <li>من إعدادات المشروع (Project Settings &gt; Your apps &gt; Web app) انسخ قيم <code>firebaseConfig</code> وألصقها في النموذج المقابل.</li>
+                <li>اضغط <strong>حفظ واختبار الاتصال</strong> للتأكد من استجابة Firestore، ثم اضغط <strong>رفع البيانات المحلية للسحابة</strong>.</li>
+                <li>لنشر الإعدادات لجميع المستخدمين على <strong>GitHub Pages</strong> تلقائياً، اضغط <strong>نسخ كود firebase-config.js</strong> وحدّث ملف <code>js/firebase-config.js</code> في مستودع GitHub.</li>
+              </ol>
+
+              <div class="mt-4">
+                <div class="fw-bold mb-2" style="font-size:0.86rem;">قواعد Firestore المقترحة للتجربة والتشغيل:</div>
+                <pre class="mono" style="background:var(--color-bg-subtle);padding:12px;border-radius:var(--radius-md);font-size:0.78rem;overflow-x:auto;direction:ltr;text-align:left;">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Audit Events -->
+      <section id="tabPanelEvents" class="card" style="display:none;">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <div class="search-box">
+              <span data-icon="search"></span>
+              <input type="search" id="eventSearchInput" class="form-control" placeholder="ابحث في سجل النشاط والأحداث...">
+            </div>
+          </div>
+          <span class="badge badge-neutral" id="eventsResultCount">0 حدث</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>التوقيت</th>
+                <th>الإجراء</th>
+                <th>الوحدة</th>
+                <th>التفاصيل</th>
+                <th>المستخدم</th>
+              </tr>
+            </thead>
+            <tbody id="eventsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Add / Edit User Modal -->
+  <div class="modal-backdrop" id="userModal">
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
+      <div class="modal-header">
+        <h3 class="modal-title" id="userModalTitle"><span data-icon="user"></span> إضافة مستخدم جديد</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="UIService.closeModal('userModal')" aria-label="إغلاق"><span data-icon="close"></span></button>
+      </div>
+      <form id="userForm" novalidate>
+        <div class="modal-body">
+          <input type="hidden" id="userIdField">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="userFullNameField">الاسم الكامل <span class="req">*</span></label>
+              <input type="text" id="userFullNameField" class="form-control" placeholder="مثال: أ. أحمد محمود" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="userUsernameField">اسم الدخول <span class="req">*</span></label>
+              <input type="text" id="userUsernameField" class="form-control mono" placeholder="ahmed" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="userTitleField">المسمى الوظيفي</label>
+              <input type="text" id="userTitleField" class="form-control" placeholder="مثال: أمين مخزن المستلزمات">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="userPasswordField">كلمة المرور <span class="req" id="userPassReq">*</span></label>
+              <input type="password" id="userPasswordField" class="form-control" placeholder="4 أحرف على الأقل">
+              <span class="form-hint" id="userPassHint" style="display:none;">اتركها فارغة للإبقاء على كلمة المرور الحالية</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="userRoleField">الدور الوظيفي <span class="req">*</span></label>
+              <select id="userRoleField" class="form-control" required>
+                <option value="admin">مدير المخزن</option>
+                <option value="storekeeper">أمين مخزن</option>
+                <option value="auditor">لجنة الجرد والمراجعة</option>
+                <option value="viewer">عرض فقط</option>
+              </select>
+            </div>
+            <div class="form-group" style="display:flex;align-items:flex-end;padding-bottom:8px;">
+              <label class="flex items-center gap-2" style="cursor:pointer;">
+                <input type="checkbox" id="userActiveField" checked>
+                <span class="fw-bold">الحساب نشط (مسموح بتسجيل الدخول)</span>
+              </label>
+            </div>
+            <div class="form-group full">
+              <label class="form-label">الصلاحيات التفصيلية للمستخدم</label>
+              <div class="grid-2" style="gap:10px;background:var(--color-bg-subtle);padding:12px;border-radius:var(--radius-md);border:1px solid var(--color-border);">
+                <label class="flex items-center gap-2" style="cursor:pointer;">
+                  <input type="checkbox" id="permCanEdit">
+                  <span>إضافة وتعديل الأصناف والحركات (canEdit)</span>
+                </label>
+                <label class="flex items-center gap-2" style="cursor:pointer;">
+                  <input type="checkbox" id="permCanDelete">
+                  <span>حذف السجلات والقوائم (canDelete)</span>
+                </label>
+                <label class="flex items-center gap-2" style="cursor:pointer;">
+                  <input type="checkbox" id="permCanReconcile">
+                  <span>اعتماد الجرد والتسويات (canReconcile)</span>
+                </label>
+                <label class="flex items-center gap-2" style="cursor:pointer;">
+                  <input type="checkbox" id="permCanManageUsers">
+                  <span>إدارة المستخدمين وFirebase (canManageUsers)</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="UIService.closeModal('userModal')">إلغاء</button>
+          <button type="submit" class="btn btn-primary"><span data-icon="save"></span> حفظ المستخدم</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="appFooter"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/seed-data.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/pages/admin.js"></script>
+</body>
+</html>
