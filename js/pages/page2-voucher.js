@@ -1,6 +1,6 @@
 /**
  * وحدة نموذج "إذن إضافة" (نموذج 2 مخازن حكومية) المدمج في page2.html
- * مستمد من page22.html مع ربط مباشر بـ StorageService لتحديث الأرصدة وسجل الوارد تلقائياً
+ * مرتبط مباشرة بـ StorageService لتحديث الأرصدة وسجل الوارد تلقائياً
  */
 (function () {
   'use strict';
@@ -357,10 +357,21 @@
     });
   }
 
+  function fitInvoiceSheet() {
+    const sheet = document.getElementById('voucher-sheet');
+    if (!sheet || !sheet.offsetWidth) return;
+    const wrap = sheet.parentElement;
+    sheet.style.transform = '';
+    const scale = Math.min(1, wrap.clientWidth / sheet.offsetWidth);
+    sheet.style.transform = scale < 1 ? `scale(${scale})` : '';
+    wrap.style.height = scale < 1 ? `${Math.round(sheet.offsetHeight * scale)}px` : '';
+  }
+
   function addIssueRow() {
     if (!tbody) return;
     tbody.appendChild(createIssueRow());
     populateIssueDropdowns();
+    fitInvoiceSheet();
   }
 
   function readInvoices() {
@@ -470,6 +481,7 @@
       items,
       totalAmount: items.reduce((sum, it) => sum + it.total, 0),
       image: editedImageData || '',
+      schemaVersion: 1,
       type: 'invoice',
       user: user ? user.name : 'أمين المخزن',
     };
@@ -519,35 +531,37 @@
     const el = document.getElementById('voucher-save-status');
     if (!el) return;
     el.hidden = !message;
-    el.className = kind ? 'save-status-' + kind : '';
+    el.className = 'voucher-save-status' + (kind ? ' save-status-' + kind : '');
     el.textContent = message || '';
   }
 
   async function saveInvoiceToFirestore(invoice, verb) {
     const adapter = window.FIREBASE_ADAPTER;
-    if (!adapter || typeof adapter.saveDocument !== 'function') {
+    if (!adapter || typeof adapter.saveDocumentsBatch !== 'function') {
       setVoucherSaveStatus('error', 'حُفظ إذن الإضافة محليًا فقط — خدمة Firestore غير متاحة في هذه الصفحة.');
       return;
     }
     setVoucherSaveStatus('pending', 'جارٍ حفظ إذن الإضافة في Firestore…');
-    const jobs = [adapter.saveDocument('invoices', invoice.id, invoice)];
+    const cloudInvoice = { ...invoice };
+    if (cloudInvoice.image && cloudInvoice.image.length > 900000) cloudInvoice.image = '';
+    const entries = [{ collection: 'invoices', id: invoice.id, payload: cloudInvoice }];
     (invoice.items || []).forEach((line, idx) => {
       const rec = window.StorageService ? window.StorageService.getById('inbound', `${invoice.id}-L${idx + 1}`) : null;
-      if (rec) jobs.push(adapter.saveDocument('inbound', rec.id, rec));
+      if (rec) entries.push({ collection: 'inbound', id: rec.id, payload: rec });
       const item = window.StorageService ? window.StorageService.getById('items', line.itemId) : null;
-      if (item) jobs.push(adapter.saveDocument('items', item.id, item));
+      if (item) entries.push({ collection: 'items', id: item.id, payload: item });
     });
-    const results = await Promise.all(jobs);
-    const failed = results.find((r) => !r || !r.ok);
-    if (!failed) {
+    const result = await adapter.saveDocumentsBatch(entries);
+    if (result && result.ok) {
       setVoucherSaveStatus('ok', `✓ تم ${verb} إذن الإضافة رقم ${invoice.invoiceNo} بنجاح في Firestore`);
     } else {
-      setVoucherSaveStatus('error', `حُفظ إذن الإضافة محليًا فقط — تعذّر الحفظ في Firestore: ${failed.error || 'خطأ غير معروف'}`);
+      setVoucherSaveStatus('error', `حُفظ إذن الإضافة محليًا فقط — تعذّر الحفظ في Firestore: ${(result && result.error) || 'خطأ غير معروف'}`);
     }
   }
 
   async function saveInvoiceForm() {
     if (savingInvoiceToCloud) return;
+    if (!window.AuthService.hasPermission('canEdit')) { toast('صلاحية التعديل مطلوبة لحفظ إذن الإضافة', 'warning'); return; }
     const invoice = await buildInvoiceFromForm();
     if (!invoice) return;
     const invoices = readInvoices();
@@ -575,6 +589,7 @@
 
   async function updateInvoiceForm() {
     if (savingInvoiceToCloud) return;
+    if (!window.AuthService.hasPermission('canEdit')) { toast('صلاحية التعديل مطلوبة لتحديث إذن الإضافة', 'warning'); return; }
     if (!loadedInvoiceId) {
       toast('اختر إذنًا محفوظًا من القائمة أولًا، ثم اضغط "تحديث".', 'warning');
       return;
@@ -643,7 +658,7 @@
       if (it.notes) row.children[9].textContent = it.notes;
       recalcRowTotal(row);
     });
-    while (tbody.rows.length < 11) addIssueRow();
+    while (tbody.rows.length < 8) addIssueRow();
     invoiceImageData = inv.image || '';
     renderInvoicePic();
   }
@@ -666,7 +681,7 @@
     setIssueDate(today);
     if (tbody) {
       tbody.innerHTML = '';
-      for (let i = 0; i < 11; i++) addIssueRow();
+      for (let i = 0; i < 8; i++) addIssueRow();
     }
     invoiceImageData = '';
     const fileInput = document.getElementById('invoice-image-input');
@@ -769,6 +784,8 @@
     renderVoucherDeptTabs();
     newInvoiceForm();
     refreshSavedInvoiceSelect();
+    window.addEventListener('resize', fitInvoiceSheet);
+    requestAnimationFrame(fitInvoiceSheet);
 
     const voucherTabs = document.getElementById('voucherDeptTabs');
     if (voucherTabs) {

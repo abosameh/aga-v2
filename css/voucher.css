@@ -1,0 +1,646 @@
+/* نماذج الإضافة والصرف (voucher modals) — أنماط مشتركة مبنية على رموز التصميم.
+   داخل الأوراق المطبوعة تبقى الألوان أبيض/أسود كما هي لصدق الأصل الرسمي،
+   وبقية عناصر الشاشة (أدوات، حالات، قوائم) تستخدم رموز tokens.css. */
+
+/* ========== أدوات مشتركة ========== */
+#inboundVoucherModal .print-toolbar,
+#outboundModal .print-toolbar {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  font-family: var(--font-arabic);
+}
+
+#inboundVoucherModal .print-toolbar {
+  max-width: 1120px;
+  margin: 0 auto var(--space-3);
+  justify-content: flex-end;
+}
+
+#outboundModal .print-toolbar {
+  width: 100%;
+  justify-content: flex-start;
+  padding: var(--space-3) var(--space-3) 0;
+  margin-bottom: var(--space-3);
+}
+
+#outboundModal .saved-select {
+  padding: var(--space-2) var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-family: inherit;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  max-width: 280px;
+  cursor: pointer;
+}
+
+.voucher-save-status {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  border: 1.5px solid transparent;
+  font-family: var(--font-arabic);
+}
+
+#voucher-save-status {
+  max-width: 1120px;
+  margin: 0 auto var(--space-3);
+}
+
+#req-save-status {
+  margin: var(--space-2) var(--space-3) 0;
+}
+
+.voucher-save-status.save-status-pending {
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning);
+  color: var(--color-warning-text);
+}
+
+.voucher-save-status.save-status-ok {
+  background: var(--color-success-bg);
+  border-color: var(--color-success);
+  color: var(--color-success-text);
+}
+
+.voucher-save-status.save-status-error {
+  background: var(--color-danger-bg);
+  border-color: var(--color-danger);
+  color: var(--color-danger-text);
+}
+
+/* ========== إذن إضافة — نموذج 2 مخازن حكومية (page2) ========== */
+#inboundVoucherModal .modal-voucher {
+  max-width: 1180px;
+  width: 96vw;
+}
+
+#inboundVoucherModal .modal-body {
+  background: var(--color-bg-subtle);
+  padding: var(--space-4);
+}
+
+#inboundVoucherModal .print-sheet {
+  background: #fff;
+  color: #000;
+  width: 1120px;
+  max-width: none;
+  flex: none;
+  transform-origin: top center;
+  padding: 22px 26px 28px;
+  box-shadow: var(--shadow-sm);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-arabic);
+}
+
+#inboundVoucherModal .header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 14px;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+#inboundVoucherModal .header-right,
+#inboundVoucherModal .header-left,
+#inboundVoucherModal .header-center { flex: 1; min-width: 240px; }
+
+#inboundVoucherModal .header-left { text-align: left; direction: rtl; }
+
+#inboundVoucherModal .header-center h1 { margin: 0; font-size: 26px; font-weight: 800; text-align: center; color: #000; }
+
+#inboundVoucherModal .form-title-badge { font-weight: 700; font-size: 15px; margin-bottom: 6px; text-align: center; }
+
+#inboundVoucherModal .line-input { display: inline-block; border-bottom: 1px dotted #000; min-width: 120px; padding: 0 4px; outline: none; }
+
+#inboundVoucherModal .line-input.short { min-width: 75px; }
+
+#inboundVoucherModal .issue-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+  margin-top: 10px;
+  color: #000;
+}
+
+#inboundVoucherModal .issue-table th,
+#inboundVoucherModal .issue-table td {
+  border: 1px solid #000;
+  padding: 4px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+#inboundVoucherModal .issue-table thead th {
+  background: #f5f5f5;
+  color: #000;
+  font-weight: 700;
+  height: 44px;
+  border-top: 2px solid #000;
+  border-bottom: 2px solid #000;
+}
+
+#inboundVoucherModal .issue-table tbody td { height: 34px; }
+
+#inboundVoucherModal .issue-table td[contenteditable="true"] { outline: none; }
+
+#inboundVoucherModal .issue-table td[contenteditable="true"]:focus { background: var(--color-primary-soft); }
+
+#inboundVoucherModal .issue-table tr th:first-child,
+#inboundVoucherModal .issue-table tr td:first-child { border-right: 2px solid #000; }
+
+#inboundVoucherModal .issue-table tr th:last-child,
+#inboundVoucherModal .issue-table tr td:last-child { border-left: 2px solid #000; }
+
+#inboundVoucherModal .issue-table tbody tr:last-child td { border-bottom: 2px solid #000; }
+
+#inboundVoucherModal .col-code { width: 7%; }
+#inboundVoucherModal .col-name { width: 26%; }
+#inboundVoucherModal .col-unit { width: 7%; }
+#inboundVoucherModal .col-qty { width: 10%; }
+#inboundVoucherModal .col-status { width: 9%; }
+#inboundVoucherModal .col-price { width: 9%; }
+#inboundVoucherModal .col-value { width: 10%; }
+#inboundVoucherModal .col-notes { width: 12%; }
+
+#inboundVoucherModal .issue-combo { position: relative; }
+
+#inboundVoucherModal .issue-item-search {
+  width: 100%; min-width: 0; padding: 4px; font-size: 12.5px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-sm); box-sizing: border-box;
+  font-family: inherit; color: var(--color-text); background: var(--color-surface);
+}
+
+#inboundVoucherModal .issue-item-search:focus { outline: none; border-color: var(--color-primary); box-shadow: var(--shadow-focus); }
+
+#inboundVoucherModal .issue-combo-list {
+  position: absolute; top: calc(100% + 2px); right: 0; left: 0;
+  max-height: 220px; overflow-y: auto; background: var(--color-surface); color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md); z-index: var(--z-dropdown); text-align: right;
+}
+
+#inboundVoucherModal .issue-combo-item { padding: 6px 10px; font-size: 13px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+#inboundVoucherModal .issue-combo-item:hover,
+#inboundVoucherModal .issue-combo-item.combo-active { background: var(--color-primary-soft); }
+
+#inboundVoucherModal .issue-combo-empty { padding: 8px 10px; font-size: 13px; color: var(--color-text-muted); }
+
+#inboundVoucherModal .signatures {
+  display: flex; justify-content: space-between; text-align: center;
+  margin-top: 24px; font-size: 14px; font-weight: 700; color: #000;
+}
+
+#inboundVoucherModal .sig-box { width: 18%; }
+
+#inboundVoucherModal .sig-line { margin-top: 22px; border-bottom: 1px dotted #000; height: 1px; }
+
+#inboundVoucherModal .issue-date-select {
+  padding: 4px 6px; font-size: 13px; font-weight: 700; font-family: var(--font-arabic);
+  color: var(--color-text); background: var(--color-surface); border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-sm); cursor: pointer;
+}
+
+#inboundVoucherModal .invoice-image-panel { max-width: 1120px; margin: 16px auto 0; }
+
+#inboundVoucherModal .invoice-image-box {
+  border: 2px dashed var(--color-border-strong); border-radius: var(--radius-sm); min-height: 150px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--color-surface-muted); padding: var(--space-3); text-align: center; overflow: hidden;
+}
+
+#inboundVoucherModal .invoice-image-box img {
+  max-width: 100%; max-height: 460px; object-fit: contain;
+  transition: transform var(--duration-fast) var(--ease-out); cursor: grab; touch-action: none; user-select: none;
+}
+
+/* ========== إذن صرف (A4) (page3) ========== */
+#outboundModal *,
+#outboundModal *::before,
+#outboundModal *::after {
+  box-sizing: border-box;
+}
+
+#outboundModal .modal-body {
+  padding: 0;
+  overflow: auto;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+#outboundModal .modal-lg {
+  max-width: 980px;
+}
+
+.voucher-scale-wrap {
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  flex-shrink: 0;
+}
+
+#outboundModal .a4-sheet {
+  width: 210mm;
+  min-height: auto;
+  flex: none;
+  transform-origin: top center;
+  background-color: #fff;
+  padding: 12mm 12mm 10mm 12mm;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: var(--font-arabic);
+  color: #000;
+}
+
+#outboundModal .a4-sheet .form-footer {
+  background: transparent;
+  color: #000;
+}
+
+#outboundModal .form-header {
+  position: relative;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.9;
+}
+
+#outboundModal .permiso-circle-wrap {
+  position: absolute;
+  left: 0;
+  top: -12px;
+  text-align: center;
+  line-height: 1.3;
+}
+
+#outboundModal .permiso-circle {
+  width: 58px;
+  height: 58px;
+  border: 1.5px solid #000;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 2px auto 0;
+  font-size: 15px;
+  font-weight: 700;
+  outline: none;
+}
+
+#outboundModal .header-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+#outboundModal .header-label {
+  white-space: nowrap;
+}
+
+#outboundModal .header-line {
+  display: inline-block;
+  border-bottom: 1px dotted #000;
+  min-width: 160px;
+  padding: 0 6px;
+  font-weight: 400;
+  font-size: 12.5px;
+  outline: none;
+  line-height: 1.4;
+}
+
+#outboundModal .header-line:focus {
+  background-color: var(--color-primary-soft);
+  border-bottom-style: solid;
+}
+
+#outboundModal .header-line.long {
+  flex: 1;
+  border-bottom: 1px solid #000;
+}
+
+#outboundModal .date-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 400;
+  font-size: 13px;
+}
+
+#outboundModal .req-date-select,
+#outboundModal .req-dept-select {
+  padding: 4px 6px;
+  font-family: inherit;
+  font-weight: 700;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  outline: none;
+}
+
+#outboundModal .req-date-select {
+  font-size: 13px;
+}
+
+#outboundModal .req-date-select:focus,
+#outboundModal .req-dept-select:focus {
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-focus);
+}
+
+#outboundModal #req-date-day { width: 64px; }
+#outboundModal #req-date-month { width: 112px; }
+#outboundModal #req-date-year { width: 86px; }
+
+#outboundModal .balance-danger {
+  font-size: 13px;
+  margin-inline-end: 2px;
+}
+
+#outboundModal .req-item-select {
+  width: 100%;
+  min-width: 0;
+  padding: 3px 5px;
+  font-family: inherit;
+  font-size: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: #000;
+}
+
+#outboundModal .req-dept-select {
+  font-size: 12.5px;
+  width: 160px;
+}
+
+#outboundModal .table-wrapper {
+  width: 100%;
+  flex: 1;
+}
+
+#outboundModal table.inventory-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border: 1.5px solid #000;
+}
+
+#outboundModal table.inventory-table th,
+#outboundModal table.inventory-table td {
+  border: 1px solid #000;
+  padding: 2px 5px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+#outboundModal table.inventory-table thead th {
+  font-weight: 700;
+  font-size: 12.5px;
+  height: 28px;
+  background-color: #f8f9fa;
+  color: #000;
+  border-bottom: 1.5px solid #000;
+}
+
+#outboundModal table.inventory-table tbody td {
+  height: 24.5px;
+  font-size: 12px;
+  font-weight: 400;
+  outline: none;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+#outboundModal table.inventory-table tbody td:focus {
+  background-color: var(--color-primary-soft);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+}
+
+#outboundModal table.inventory-table tbody td.col-name,
+#outboundModal table.inventory-table tbody td.col-notes {
+  text-align: right;
+  padding-right: 6px;
+}
+
+#outboundModal .w-id { width: 10%; }
+#outboundModal .w-name { width: 28%; }
+#outboundModal .w-unit { width: 10%; }
+#outboundModal .w-balance { width: 11%; }
+#outboundModal .w-disp { width: 11%; }
+#outboundModal .w-notes { width: 30%; }
+
+#outboundModal .form-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-top: 12px;
+  padding: 0 16px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+#outboundModal .signature-block {
+  text-align: center;
+  min-width: 140px;
+}
+
+#outboundModal .signature-label {
+  margin-bottom: 24px;
+}
+
+#outboundModal .invoice-image-panel {
+  width: 100%;
+  margin-top: 16px;
+  background: var(--color-surface);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-xs);
+  padding: var(--space-4);
+}
+
+#outboundModal .invoice-image-title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--color-text);
+  margin-bottom: var(--space-3);
+}
+
+#outboundModal .invoice-image-box {
+  border: 2px dashed var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  min-height: 160px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-surface-muted);
+  padding: var(--space-3);
+  text-align: center;
+}
+
+#outboundModal .invoice-image-box img {
+  max-width: 100%;
+  max-height: 480px;
+  object-fit: contain;
+}
+
+#outboundModal .invoice-image-actions {
+  margin-top: var(--space-3);
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+#outboundModal #requisitionDeptTabs {
+  background: var(--slate-900);
+  border-color: var(--slate-900);
+  border-radius: var(--radius-md);
+  margin: var(--space-3) var(--space-3) 0;
+  padding: 6px;
+}
+
+#outboundModal #requisitionDeptTabs .tab-btn {
+  color: var(--slate-200);
+}
+
+#outboundModal #requisitionDeptTabs .tab-btn:hover {
+  color: var(--slate-0);
+}
+
+#outboundModal #requisitionDeptTabs .tab-btn.active {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--emerald-400);
+  box-shadow: none;
+}
+
+@media print {
+  .voucher-scale-wrap {
+    overflow: visible !important;
+    height: auto !important;
+  }
+  #outboundModal .a4-sheet,
+  #inboundVoucherModal .print-sheet {
+    transform: none !important;
+  }
+}
+
+/* ========== طباعة النماذج ========== */
+@media print {
+  body.printing-voucher #appHeader,
+  body.printing-voucher main,
+  body.printing-voucher #appFooter,
+  body.printing-voucher #inboundModal,
+  body.printing-voucher #voucherPreviewModal,
+  body.printing-voucher .modal-header,
+  body.printing-voucher .print-toolbar,
+  body.printing-voucher #voucher-save-status,
+  body.printing-voucher .invoice-image-panel {
+    display: none !important;
+  }
+  body.printing-voucher #inboundVoucherModal {
+    position: static !important;
+    background: #fff !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+  body.printing-voucher #inboundVoucherModal .modal-voucher {
+    max-width: 100% !important;
+    width: 100% !important;
+    box-shadow: none !important;
+    border: none !important;
+    max-height: none !important;
+  }
+  body.printing-voucher #inboundVoucherModal .modal-body {
+    background: #fff !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  body.printing-voucher .print-sheet {
+    box-shadow: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 4px !important;
+    margin: 0 !important;
+  }
+
+  body {
+    background-color: #fff;
+    padding: 0;
+    margin: 0;
+    display: block;
+  }
+
+  .navbar, .sidebar, #sidebar-overlay, .app-page-header-wrap {
+    display: none !important;
+  }
+
+  #outboundModal .invoice-image-panel,
+  #outboundModal .print-toolbar {
+    display: none !important;
+  }
+
+  #outboundModal .a4-sheet {
+    width: 100%;
+    min-height: auto;
+    padding: 0;
+    margin: 0;
+    box-shadow: none;
+  }
+
+  #outboundModal table.inventory-table thead th {
+    background-color: transparent !important;
+  }
+
+  #outboundModal table.inventory-table tbody td:focus,
+  #outboundModal .header-line:focus,
+  #outboundModal .date-slot:focus {
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
+
+  body.printing-requisition-form > main,
+  body.printing-requisition-form #appHeader,
+  body.printing-requisition-form #appFooter,
+  body.printing-requisition-form .modal-header,
+  body.printing-requisition-form #requisitionDeptTabs,
+  body.printing-requisition-form #req-save-status,
+  body.printing-requisition-form #outVoucherPreviewModal {
+    display: none !important;
+  }
+
+  body.printing-requisition-form .modal-backdrop {
+    position: static;
+    opacity: 1;
+    visibility: visible;
+    background: none;
+    padding: 0;
+  }
+
+  body.printing-requisition-form .modal {
+    max-width: none;
+    max-height: none;
+    border: none;
+    box-shadow: none;
+    transform: none;
+    overflow: visible;
+  }
+
+  body.printing-requisition-form .modal-body {
+    overflow: visible;
+    max-height: none;
+    padding: 0;
+  }
+}

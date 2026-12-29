@@ -84,7 +84,8 @@
     if (!adapter || typeof adapter.saveDocument !== 'function') {
       return Promise.resolve({ ok: false, disabled: true, error: 'خدمة Firestore غير متاحة' });
     }
-    return adapter.saveDocument('users', record.id, record);
+    const { pass, ...cloudRecord } = record;
+    return adapter.saveDocument('users', record.id, { ...cloudRecord, hasPassword: Boolean(pass) });
   }
 
   function cloudDeleteUser(id) {
@@ -109,6 +110,33 @@
     const users = readStoredUsers();
     if (users.some((u) => u.username === cleanUsername)) {
       return { ok: false, error: 'اسم المستخدم مسجل بالفعل، اختر اسماً آخر' };
+    }
+    const adapter = global.FIREBASE_ADAPTER;
+    if (adapter && typeof adapter.createAuthUser === 'function') {
+      return (async () => {
+        const authRes = await adapter.createAuthUser(authEmailForUsername(cleanUsername), String(password));
+        if (!authRes || !authRes.ok) {
+          return { ok: false, error: `تعذّر إنشاء حساب Firebase: ${(authRes && authRes.error) || 'خطأ غير معروف'}` };
+        }
+        const created = normalizeUserRecord({
+          id: authRes.uid,
+          username: cleanUsername,
+          pass: String(password),
+          name: String(name).trim(),
+          title: String(title || '').trim(),
+          role: role || 'viewer',
+          active: Boolean(active),
+          permissions: permissions || defaultPermissionsForRole(role || 'viewer'),
+        });
+        users.push(created);
+        writeStoredUsers(users);
+        const cloud = cloudSaveUser(created);
+        if (global.AnalyticsService) {
+          global.AnalyticsService.trackEvent('إضافة مستخدم', 'الإدارة', `${created.name} (${created.username})`);
+        }
+        const { pass, ...safe } = created;
+        return { ok: true, user: safe, cloud };
+      })();
     }
     const created = normalizeUserRecord({
       id: `USR-${Date.now().toString(36).toUpperCase()}`,
@@ -201,41 +229,41 @@
     return { ok: true, cloud };
   }
 
+  function authEmailForUsername(username) {
+    return `${String(username || '').trim().toLowerCase()}@aga.local`;
+  }
+
+  function saveSession(session) {
+    global.localStorage.setItem(getSessionKey(), JSON.stringify(session));
+    if (global.AnalyticsService) {
+      global.AnalyticsService.trackEvent('تسجيل دخول', 'المصادقة', `${session.name} (${session.role})`);
+    }
+    return { ok: true, user: session };
+  }
+
   function getCurrentUser() {
     try {
       const raw = global.localStorage.getItem(getSessionKey());
-      if (raw) {
-        const session = JSON.parse(raw);
-        const live = readStoredUsers().find((u) => u.username === session.username);
-        if (live) {
-          return {
-            ...session,
-            id: live.id,
-            name: live.name,
-            role: live.role,
-            title: live.title,
-            permissions: live.permissions,
-          };
-        }
-        return session;
+      if (!raw) return null;
+      const session = JSON.parse(raw);
+      const live = readStoredUsers().find((u) => u.username === session.username);
+      if (live && !session.uid) {
+        return {
+          ...session,
+          id: live.id,
+          name: live.name,
+          role: live.role,
+          title: live.title,
+          permissions: live.permissions,
+        };
       }
-      const fallback = readStoredUsers()[0];
-      return {
-        id: fallback.id,
-        username: fallback.username,
-        name: fallback.name,
-        role: fallback.role,
-        title: `${fallback.title} (وضع تجريبي)`,
-        permissions: fallback.permissions,
-        isDemo: true,
-      };
+      return session;
     } catch {
       return null;
     }
   }
 
-  function login(username, password) {
-    const cleanUser = String(username || '').trim().toLowerCase();
+  function loginLocal(cleanUser, password, readOnly = false) {
     const match = readStoredUsers().find((u) => u.username === cleanUser && u.pass === String(password || ''));
     if (!match) {
       return { ok: false, error: 'اسم المستخدم أو كلمة المرور غير صحيحة' };
@@ -243,21 +271,50 @@
     if (match.active === false) {
       return { ok: false, error: 'هذا الحساب معطّل من قبل مدير النظام' };
     }
-    const session = {
+    return saveSession({
       id: match.id,
       username: match.username,
       name: match.name,
       role: match.role,
       title: match.title,
       permissions: match.permissions,
+      localOnly: Boolean(readOnly),
       loginAt: new Date().toISOString(),
-      isDemo: true,
-    };
-    global.localStorage.setItem(getSessionKey(), JSON.stringify(session));
-    if (global.AnalyticsService) {
-      global.AnalyticsService.trackEvent('تسجيل دخول', 'المصادقة', `${session.name} (${session.role})`);
+    });
+  }
+
+  function login(username, password) {
+    const cleanUser = String(username || '').trim().toLowerCase();
+    const adapter = global.FIREBASE_ADAPTER;
+    if (adapter && typeof adapter.signInWithPassword === 'function' && typeof adapter.getDocument === 'function') {
+      return (async () => {
+        const fbRes = await adapter.signInWithPassword(authEmailForUsername(cleanUser), String(password || ''));
+        if (fbRes && fbRes.ok) {
+          let doc = null;
+          try { doc = await adapter.getDocument('users', fbRes.uid); } catch (e) { doc = null; }
+          if (doc && doc.active === false) {
+            await adapter.signOut();
+            return { ok: false, error: 'هذا الحساب معطّل من قبل مدير النظام' };
+          }
+          if (!doc) {
+            await adapter.signOut();
+            return { ok: false, error: 'حسابك غير مفعّل بعد في النظام — تواصل مع مدير المخزن' };
+          }
+          return saveSession({
+            id: doc.id || fbRes.uid,
+            uid: fbRes.uid,
+            username: doc.username || cleanUser,
+            name: doc.name || cleanUser,
+            role: doc.role || 'viewer',
+            title: doc.title || '',
+            permissions: { ...defaultPermissionsForRole(doc.role || 'viewer'), ...(doc.permissions || {}) },
+            loginAt: new Date().toISOString(),
+          });
+        }
+        return loginLocal(cleanUser, password, true);
+      })();
     }
-    return { ok: true, user: session };
+    return loginLocal(cleanUser, password, false);
   }
 
   function logout() {
@@ -266,11 +323,14 @@
       global.AnalyticsService.trackEvent('تسجيل خروج', 'المصادقة', user.name);
     }
     global.localStorage.removeItem(getSessionKey());
+    if (global.FIREBASE_ADAPTER && typeof global.FIREBASE_ADAPTER.signOut === 'function') {
+      global.FIREBASE_ADAPTER.signOut();
+    }
   }
 
   function hasPermission(perm) {
     const user = getCurrentUser();
-    if (!user) return false;
+    if (!user || user.localOnly) return false;
     if (user.permissions && Object.prototype.hasOwnProperty.call(user.permissions, perm)) {
       return Boolean(user.permissions[perm]);
     }
@@ -288,6 +348,7 @@
     updateUser,
     removeUser,
     defaultPermissionsForRole,
+    authEmailForUsername,
     getCurrentUser,
     login,
     logout,

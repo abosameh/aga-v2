@@ -39,7 +39,7 @@
     const saved = window.StorageService.getAll('reports');
     const m = window.AnalyticsService.computeMetrics(items, inbound, outbound);
 
-    document.getElementById('repHealthScore').textContent = `${formatNumber(m.healthScore)}%`;
+    document.getElementById('repHealthScore').textContent = `${formatNumber(m.healthScore)}٪`;
     document.getElementById('repTurnover').textContent = m.turnoverRate.toFixed(2);
     document.getElementById('repCriticalCount').textContent = formatNumber(m.outOfStockCount + m.expiredCount + m.lowStockCount);
     document.getElementById('repSavedCount').textContent = formatNumber(saved.length);

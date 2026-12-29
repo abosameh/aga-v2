@@ -264,7 +264,7 @@
 
     const res = id
       ? window.AuthService.updateUser(id, { name, username, title, password, role, active, permissions })
-      : window.AuthService.addUser({ name, username, title, password, role, active, permissions });
+      : await window.AuthService.addUser({ name, username, title, password, role, active, permissions });
 
     if (!res.ok) {
       toast(res.error || 'تعذّر حفظ المستخدم', 'error');
@@ -386,6 +386,14 @@
       toast(`فشل الاتصال: ${res.error}`, 'error', 5000);
     } else {
       toast(`تم الاتصال بنجاح بمشروع ${res.projectId} (${res.latencyMs}ms)`, 'success', 4000);
+      try {
+        const pushRes = await window.FIREBASE_ADAPTER.pushAllLocalToCloud();
+        if (pushRes && pushRes.ok) {
+          toast(`تم رفع ${formatNumber(pushRes.count)} سجل محلي إلى Firestore بنجاح`, 'success', 4500);
+        }
+      } catch (err) {
+        toast(`تم الاتصال، لكن فشل رفع البيانات المحلية: ${err.message}`, 'warning', 5000);
+      }
     }
     renderKpis();
   }

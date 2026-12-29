@@ -25,12 +25,12 @@
 
     document.getElementById('heroTotalItems').textContent = formatNumber(metrics.totalItems);
     document.getElementById('heroTotalUnits').textContent = formatNumber(metrics.totalUnits);
-    document.getElementById('heroHealthScore').textContent = `${formatNumber(metrics.healthScore)}%`;
+    document.getElementById('heroHealthScore').textContent = `${formatNumber(metrics.healthScore)}٪`;
     document.getElementById('heroTotalValue').textContent = formatCurrency(metrics.totalValue);
     document.getElementById('heroAlertsCount').textContent = formatNumber(metrics.alertCount);
     document.getElementById('heroInboundUnits').textContent = formatNumber(metrics.totalInboundUnits);
     document.getElementById('heroOutboundUnits').textContent = formatNumber(metrics.totalOutboundUnits);
-    document.getElementById('heroProgressText').textContent = `${formatNumber(metrics.healthScore)}%`;
+    document.getElementById('heroProgressText').textContent = `${formatNumber(metrics.healthScore)}٪`;
     document.getElementById('heroProgressBar').style.width = `${metrics.healthScore}%`;
 
     // Alerts panel
@@ -194,6 +194,12 @@
 
       if (!valid) {
         toast('يرجى مراجعة الحقول المطلوبة المميزة باللون الأحمر', 'warning');
+        return;
+      }
+
+      if (!window.AuthService.getCurrentUser()) {
+        toast('سجّل الدخول أولاً لإرسال الرسائل', 'warning');
+        if (window.UIService && window.UIService.openLoginModal) window.UIService.openLoginModal();
         return;
       }
 

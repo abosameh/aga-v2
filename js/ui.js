@@ -161,15 +161,15 @@
             <form id="globalLoginForm" novalidate>
               <div class="form-group mb-4">
                 <label class="form-label" for="loginUsername">اسم المستخدم</label>
-                <input id="loginUsername" class="form-control mono" placeholder="admin / store / audit / viewer" value="admin" required>
+                <input id="loginUsername" class="form-control mono" placeholder="اسم المستخدم" required>
               </div>
               <div class="form-group mb-4">
                 <label class="form-label" for="loginPassword">كلمة المرور</label>
-                <input id="loginPassword" type="password" class="form-control mono" placeholder="••••••••" value="admin123" required>
+                <input id="loginPassword" type="password" class="form-control mono" placeholder="••••••••" required>
               </div>
               <div id="loginError" class="form-error hidden mb-4"></div>
               <div class="form-hint mb-4">
-                حسابات تجريبية: <span class="mono">admin/admin123</span> • <span class="mono">store/store123</span> • <span class="mono">audit/audit123</span> • <span class="mono">viewer/view123</span>
+                بدون تسجيل دخول سحابي يمكنك المشاهدة فقط (قراءة). الحسابات المحلية القديمة تمنح قراءة محلية فقط.
               </div>
               <div class="flex gap-2 justify-between">
                 <button type="submit" class="btn btn-primary" style="flex:1;">${icon('check', 'icon-sm')} تبديل / تسجيل الدخول</button>
@@ -185,11 +185,11 @@
         if (e.target === modal) closeModal('globalLoginModal');
       });
 
-      modal.querySelector('#globalLoginForm').addEventListener('submit', (e) => {
+      modal.querySelector('#globalLoginForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const u = modal.querySelector('#loginUsername').value;
         const p = modal.querySelector('#loginPassword').value;
-        const res = global.AuthService.login(u, p);
+        const res = await global.AuthService.login(u, p);
         const errEl = modal.querySelector('#loginError');
         if (!res.ok) {
           errEl.textContent = res.error;
@@ -204,7 +204,7 @@
 
       modal.querySelector('#logoutBtn').addEventListener('click', () => {
         global.AuthService.logout();
-        toast('تم تسجيل الخروج بنجاح — تم تفعيل الجلسة الافتراضية', 'info');
+        toast('تم تسجيل الخروج بنجاح', 'info');
         closeModal('globalLoginModal');
         renderNavbar(document.body.dataset.page || 'home');
       });
@@ -440,6 +440,9 @@
     const pageId = document.body.dataset.page || 'home';
     renderNavbar(pageId);
     renderFooter();
+    if (global.AuthService && !global.AuthService.getCurrentUser()) {
+      setTimeout(() => openLoginModal(), 600);
+    }
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));

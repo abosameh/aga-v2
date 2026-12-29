@@ -12,197 +12,9 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/pages.css">
+  <link rel="stylesheet" href="css/voucher.css">
   <style>
-    /* إذن إضافة (نموذج 2 مخازن حكومية) داخل نافذة تسجيل إذن إضافة */
-    #inboundVoucherModal .modal-voucher {
-      max-width: 1180px;
-      width: 96vw;
-    }
-    #inboundVoucherModal .modal-body {
-      background: #f1f5f9;
-      padding: 16px;
-    }
-    .print-toolbar {
-      max-width: 1120px;
-      margin: 0 auto 12px;
-      display: flex;
-      gap: 8px;
-      justify-content: flex-end;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-    .print-toolbar button {
-      background: var(--color-primary);
-      color: #fff;
-      border: none;
-      padding: 8px 14px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 700;
-      font-family: 'Cairo', Arial, sans-serif;
-    }
-    .print-toolbar button:hover {
-      background: var(--color-primary-hover);
-    }
-    #voucher-save-status {
-      max-width: 1120px;
-      margin: 0 auto 12px;
-      padding: 10px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 700;
-      border: 1.5px solid transparent;
-    }
-    #voucher-save-status.save-status-pending {
-      background: #fef3c7;
-      border-color: #f59e0b;
-      color: #92400e;
-    }
-    #voucher-save-status.save-status-ok {
-      background: #dcfce7;
-      border-color: #16a34a;
-      color: #166534;
-    }
-    #voucher-save-status.save-status-error {
-      background: #fee2e2;
-      border-color: #dc2626;
-      color: #991b1b;
-    }
-    .print-sheet {
-      background: #fff;
-      color: #000;
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 22px 26px 28px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
-      border-radius: 6px;
-      font-family: 'Cairo', Arial, sans-serif;
-    }
-    .header-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 14px;
-      gap: 20px;
-      flex-wrap: wrap;
-    }
-    .header-right, .header-left, .header-center { flex: 1; min-width: 240px; }
-    .header-left { text-align: left; direction: rtl; }
-    .header-center h1 { margin: 0; font-size: 26px; font-weight: 800; text-align: center; color: #000; }
-    .form-title-badge { font-weight: 700; font-size: 15px; margin-bottom: 6px; text-align: center; }
-    .line-input { display: inline-block; border-bottom: 1px dotted #000; min-width: 120px; padding: 0 4px; outline: none; }
-    .line-input.short { min-width: 75px; }
-    .issue-table {
-      width: 100%;
-      border-collapse: collapse;
-      table-layout: fixed;
-      font-size: 13px;
-      margin-top: 10px;
-      color: #000;
-    }
-    .issue-table th, .issue-table td {
-      border: 1px solid #000;
-      padding: 4px;
-      text-align: center;
-      vertical-align: middle;
-    }
-    .issue-table thead th {
-      background: #f5f5f5;
-      color: #000;
-      font-weight: 700;
-      height: 44px;
-      border-top: 2px solid #000;
-      border-bottom: 2px solid #000;
-    }
-    .issue-table tbody td { height: 34px; }
-    .issue-table td[contenteditable="true"] { outline: none; }
-    .issue-table td[contenteditable="true"]:focus { background: #eef6ff; }
-    .issue-table tr th:first-child, .issue-table tr td:first-child { border-right: 2px solid #000; }
-    .issue-table tr th:last-child, .issue-table tr td:last-child { border-left: 2px solid #000; }
-    .issue-table tbody tr:last-child td { border-bottom: 2px solid #000; }
-    .col-code { width: 7%; }
-    .col-name { width: 26%; }
-    .col-unit { width: 7%; }
-    .col-qty { width: 10%; }
-    .col-status { width: 9%; }
-    .col-price { width: 9%; }
-    .col-value { width: 10%; }
-    .col-notes { width: 12%; }
-    .issue-combo { position: relative; }
-    .issue-item-search {
-      width: 100%; min-width: 0; padding: 4px; font-size: 12.5px;
-      border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;
-      font-family: inherit; color: #000; background: #fff;
-    }
-    .issue-item-search:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,.2); }
-    .issue-combo-list {
-      position: absolute; top: calc(100% + 2px); right: 0; left: 0;
-      max-height: 220px; overflow-y: auto; background: #fff; color: #0f172a;
-      border: 1px solid #cbd5e1; border-radius: 6px;
-      box-shadow: 0 8px 24px rgba(15,23,42,.18); z-index: 60; text-align: right;
-    }
-    .issue-combo-item { padding: 6px 10px; font-size: 13px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .issue-combo-item:hover, .issue-combo-item.combo-active { background: #dbeafe; }
-    .issue-combo-empty { padding: 8px 10px; font-size: 13px; color: #64748b; }
-    .signatures {
-      display: flex; justify-content: space-between; text-align: center;
-      margin-top: 24px; font-size: 14px; font-weight: 700; color: #000;
-    }
-    .sig-box { width: 18%; }
-    .sig-line { margin-top: 22px; border-bottom: 1px dotted #000; height: 1px; }
-    .issue-date-select {
-      padding: 4px 6px; font-size: 13px; font-weight: 700; font-family: 'Cairo', Arial, sans-serif;
-      color: #1e293b; background: #fff; border: 1px solid #334155; border-radius: 6px; cursor: pointer;
-    }
-    .invoice-image-panel { max-width: 1120px; margin: 16px auto 0; }
-    .invoice-image-box {
-      border: 2px dashed #cbd5e1; border-radius: 8px; min-height: 150px;
-      display: flex; align-items: center; justify-content: center;
-      background: #f8fafc; padding: 12px; text-align: center; overflow: hidden;
-    }
-    .invoice-image-box img {
-      max-width: 100%; max-height: 460px; object-fit: contain;
-      transition: transform 0.15s ease; cursor: grab; touch-action: none; user-select: none;
-    }
-    @media print {
-      @page { size: A4 landscape; margin: 10mm; }
-      body.printing-voucher #appHeader,
-      body.printing-voucher main,
-      body.printing-voucher #appFooter,
-      body.printing-voucher #inboundModal,
-      body.printing-voucher #voucherPreviewModal,
-      body.printing-voucher .modal-header,
-      body.printing-voucher .print-toolbar,
-      body.printing-voucher #voucher-save-status,
-      body.printing-voucher .invoice-image-panel {
-        display: none !important;
-      }
-      body.printing-voucher #inboundVoucherModal {
-        position: static !important;
-        background: #fff !important;
-        padding: 0 !important;
-        display: block !important;
-      }
-      body.printing-voucher #inboundVoucherModal .modal-voucher {
-        max-width: 100% !important;
-        width: 100% !important;
-        box-shadow: none !important;
-        border: none !important;
-        max-height: none !important;
-      }
-      body.printing-voucher #inboundVoucherModal .modal-body {
-        background: #fff !important;
-        padding: 0 !important;
-        overflow: visible !important;
-      }
-      body.printing-voucher .print-sheet {
-        box-shadow: none !important;
-        max-width: 100% !important;
-        padding: 4px !important;
-        margin: 0 !important;
-      }
-    }
+    @page { size: A4 landscape; margin: 10mm; }
   </style>
 </head>
 <body data-page="inbound">
@@ -309,7 +121,7 @@
     </div>
   </main>
 
-  <!-- Add Inbound Voucher Modal (نموذج إذن إضافة من page22) -->
+  <!-- Add Inbound Voucher Modal (نموذج إذن إضافة — نموذج 2 مخازن حكومية) -->
   <div class="modal-backdrop" id="inboundVoucherModal">
     <div class="modal modal-voucher" role="dialog" aria-modal="true" aria-labelledby="inboundVoucherModalTitle">
       <div class="modal-header">
@@ -322,16 +134,17 @@
           <select id="saved-invoice-select" style="padding:8px; font-size:13px; font-family:'Cairo',Arial,sans-serif; border-radius:6px; border:1px solid #cbd5e1; max-width:280px;">
             <option value="">— إذن محفوظ (اختر للتحميل) —</option>
           </select>
-          <button type="button" id="voucherAddRowBtn">إضافة صف</button>
-          <button type="button" id="voucherSaveBtn">💾 حفظ</button>
-          <button type="button" id="voucherUpdateBtn">✏️ تحديث</button>
-          <button type="button" id="voucherNewBtn">📄 جديد</button>
-          <button type="button" id="voucherPrintBtn">🖨 طباعة إذن الإضافة</button>
-          <button type="button" id="voucherPrintPicBtn">🖨 طباعة الصورة الأصلية</button>
+          <button type="button" class="btn btn-primary" id="voucherAddRowBtn"><span data-icon="plus"></span> إضافة صف</button>
+          <button type="button" class="btn btn-primary" id="voucherSaveBtn"><span data-icon="save"></span> حفظ</button>
+          <button type="button" class="btn btn-secondary" id="voucherUpdateBtn"><span data-icon="edit"></span> تحديث</button>
+          <button type="button" class="btn btn-secondary" id="voucherNewBtn"><span data-icon="report"></span> جديد</button>
+          <button type="button" class="btn btn-secondary" id="voucherPrintBtn"><span data-icon="print"></span> طباعة إذن الإضافة</button>
+          <button type="button" class="btn btn-secondary" id="voucherPrintPicBtn"><span data-icon="print"></span> طباعة الصورة الأصلية</button>
         </div>
-        <div id="voucher-save-status" role="status" aria-live="polite" hidden></div>
+        <div id="voucher-save-status" class="voucher-save-status" role="status" aria-live="polite" hidden></div>
 
-        <div class="print-sheet">
+        <div class="voucher-scale-wrap" id="voucher-sheet-wrap">
+        <div class="print-sheet" id="voucher-sheet">
           <div class="header-top">
             <div class="header-right">
               <div>مصلحة: <span class="line-input" contenteditable="true">وزارة الصحة والسكان</span></div>
@@ -408,6 +221,7 @@
             </div>
           </div>
         </div>
+        </div>
 
         <div class="card invoice-image-panel">
           <div class="card-header">
@@ -419,18 +233,18 @@
               <p id="invoice-image-placeholder" style="color:var(--color-text-muted); margin:0;">لم يتم رفع صورة أصل بعد</p>
             </div>
             <div style="margin-top:1rem; display:flex; gap:0.75rem; flex-wrap:wrap;">
-              <label class="btn btn-primary btn-sm" for="invoice-image-input">📷 رفع صورة الأصل</label>
+              <label class="btn btn-primary btn-sm" for="invoice-image-input"><span data-icon="camera"></span> رفع صورة الأصل</label>
               <input type="file" id="invoice-image-input" accept="image/*" style="display:none;">
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-remove-pic" style="display:none;">إزالة الصورة</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-print-pic-panel">🖨 طباعة الصورة الأصلية</button>
+              <button type="button" class="btn btn-danger-soft btn-sm" id="btn-remove-pic" style="display:none;"><span data-icon="trash"></span> إزالة الصورة</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-print-pic-panel"><span data-icon="print"></span> طباعة الصورة الأصلية</button>
             </div>
             <div id="invoice-image-controls" style="margin-top:0.75rem; display:none; gap:0.5rem; flex-wrap:wrap; align-items:center;">
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-rotate-left">↺ تدوير يسار</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-rotate-right">تدوير يمين ↻</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-zoom-out">➖ تصغير</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-rotate-left"><span data-icon="rotateLeft"></span> تدوير يسار</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-rotate-right"><span data-icon="rotateRight"></span> تدوير يمين</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-zoom-out"><span data-icon="zoomOut"></span> تصغير</button>
               <span id="invoice-image-zoom-label" style="font-weight:700; min-width:52px; text-align:center;">100%</span>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-zoom-in">➕ تكبير</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-view">⟲ إعادة ضبط</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-zoom-in"><span data-icon="zoomIn"></span> تكبير</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-view"><span data-icon="refresh"></span> إعادة ضبط</button>
               <span style="color:var(--color-text-muted); font-size:0.85rem;">اسحب الصورة للتحريك · عجلة الفأرة للتكبير</span>
             </div>
           </div>

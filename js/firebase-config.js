@@ -72,6 +72,7 @@
       global.localStorage.setItem(getCfgKey(), JSON.stringify(merged));
     }
     dbInstance = null;
+    dbInitPromise = null;
     return merged;
   }
 
@@ -102,12 +103,15 @@
     });
   }
 
+  let dbInitPromise = null;
+
   async function ensureSdkLoaded() {
     if (global.firebase && global.firebase.firestore) return global.firebase;
     if (!sdkLoadPromise) {
       sdkLoadPromise = (async () => {
         await loadScript('https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js');
         await loadScript('https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js');
+        await loadScript('https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js');
         return global.firebase;
       })().catch((err) => {
         sdkLoadPromise = null;
@@ -117,21 +121,90 @@
     return sdkLoadPromise;
   }
 
+  async function signInWithPassword(email, password) {
+    try {
+      const fb = await ensureSdkLoaded();
+      const auth = fb.auth();
+      const cred = await auth.signInWithEmailAndPassword(email, password);
+      return { ok: true, uid: cred.user.uid };
+    } catch (err) {
+      return { ok: false, error: (err && err.code) || (err && err.message) || 'تعذّر تسجيل الدخول' };
+    }
+  }
+
+  async function signOut() {
+    try {
+      if (global.firebase && global.firebase.auth) await global.firebase.auth().signOut();
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  }
+
+  function currentAuthUser() {
+    try {
+      if (!global.firebase || !global.firebase.auth) return null;
+      const user = global.firebase.auth().currentUser;
+      return user ? { uid: user.uid, email: user.email || '' } : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  async function createAuthUser(email, password) {
+    try {
+      const settings = getSettings();
+      if (!settings.enabled || !isConfigured(settings)) return { ok: false, error: 'Firebase غير مفعّل أو غير مُعدّ' };
+      const fb = await ensureSdkLoaded();
+      const secondaryName = `admin-create-${Date.now()}`;
+      const secondary = fb.initializeApp(settings.config, secondaryName);
+      try {
+        const cred = await secondary.auth().createUserWithEmailAndPassword(email, password);
+        return { ok: true, uid: cred.user.uid };
+      } finally {
+        await secondary.delete().catch(() => {});
+      }
+    } catch (err) {
+      return { ok: false, error: (err && err.code) || (err && err.message) || 'تعذّر إنشاء المستخدم' };
+    }
+  }
+
+  async function getDocument(collectionKey, id) {
+    const colName = COLLECTIONS[collectionKey] || collectionKey;
+    const db = await init();
+    if (!db) return null;
+    const snap = await db.collection(colName).doc(String(id)).get();
+    return snap.exists ? { id: snap.id, ...snap.data() } : null;
+  }
+
   async function init() {
     const settings = getSettings();
     if (!settings.enabled || !isConfigured(settings)) return null;
     if (dbInstance) return dbInstance;
+    if (dbInitPromise) return dbInitPromise;
 
-    const fb = await ensureSdkLoaded();
-    let app;
-    if (fb.apps && fb.apps.length) {
-      const existing = fb.apps.find((a) => a.options && a.options.projectId === settings.config.projectId);
-      app = existing || fb.initializeApp(settings.config, `aga-${Date.now()}`);
-    } else {
-      app = fb.initializeApp(settings.config);
-    }
-    dbInstance = app.firestore();
-    return dbInstance;
+    dbInitPromise = (async () => {
+      const fb = await ensureSdkLoaded();
+      let app;
+      if (fb.apps && fb.apps.length) {
+        const existing = fb.apps.find((a) => a.options && a.options.projectId === settings.config.projectId);
+        app = existing || fb.initializeApp(settings.config, `aga-${Date.now()}`);
+      } else {
+        app = fb.initializeApp(settings.config);
+      }
+      const db = app.firestore();
+      try {
+        await db.enablePersistence({ synchronizeTabs: true });
+      } catch (err) {
+        console.warn('Firestore persistence unavailable (continuing in-memory):', err && err.message);
+      }
+      dbInstance = db;
+      return dbInstance;
+    })().catch((err) => {
+      dbInitPromise = null;
+      throw err;
+    });
+    return dbInitPromise;
   }
 
   function isReady() {
@@ -157,11 +230,18 @@
     }
   }
 
-  async function listCollection(collectionKey) {
+  async function listCollection(collectionKey, options = {}) {
     const colName = COLLECTIONS[collectionKey] || collectionKey;
     const db = await init();
     if (!db) throw new Error('Firebase adapter is disabled.');
-    const snapshot = await db.collection(colName).get();
+    let query = db.collection(colName);
+    if (options.where) {
+      const [field, op, value] = options.where;
+      query = query.where(field, op, value);
+    }
+    if (options.orderBy) query = query.orderBy(options.orderBy, options.orderDir || 'asc');
+    if (options.limit) query = query.limit(options.limit);
+    const snapshot = await query.get();
     return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
   }
 
@@ -195,6 +275,46 @@
       const result = await deleteDocument(collectionKey, id);
       if (!result) return { ok: false, disabled: true, error: 'تعذّر تهيئة اتصال Firestore' };
       return { ok: true, id };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  }
+
+  async function saveDocumentsBatch(entries) {
+    const settings = getSettings();
+    if (!settings.enabled) return { ok: false, disabled: true, error: 'خدمة Firestore غير مفعّلة في الإعدادات' };
+    if (!isConfigured(settings)) return { ok: false, disabled: true, error: 'Firebase غير مُعدّ (apiKey/projectId مفقود)' };
+    try {
+      const db = await init();
+      if (!db) return { ok: false, disabled: true, error: 'تعذّر تهيئة اتصال Firestore' };
+      const list = Array.isArray(entries) ? entries : [];
+      for (let i = 0; i < list.length; i += 400) {
+        const batch = db.batch();
+        list.slice(i, i + 400).forEach((entry) => {
+          const colName = COLLECTIONS[entry.collection] || entry.collection;
+          batch.set(db.collection(colName).doc(String(entry.id)), JSON.parse(JSON.stringify(entry.payload)), { merge: true });
+        });
+        await batch.commit();
+      }
+      return { ok: true, count: list.length };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  }
+
+  async function uploadVoucherImage(path, dataUrl) {
+    const settings = getSettings();
+    if (!settings.enabled) return { ok: false, disabled: true, error: 'خدمة Firestore غير مفعّلة في الإعدادات' };
+    if (!isConfigured(settings)) return { ok: false, disabled: true, error: 'Firebase غير مُعدّ (apiKey/projectId مفقود)' };
+    try {
+      const fb = await ensureSdkLoaded();
+      if (!fb.storage) await loadScript('https://www.gstatic.com/firebasejs/10.13.2/firebase-storage-compat.js');
+      const db = await init();
+      if (!db) return { ok: false, disabled: true, error: 'تعذّر تهيئة اتصال Firebase' };
+      const ref = fb.storage().ref().child(path);
+      await ref.putString(dataUrl, 'data_url');
+      const url = await ref.getDownloadURL();
+      return { ok: true, path, url };
     } catch (err) {
       return { ok: false, error: err && err.message ? err.message : String(err) };
     }
@@ -261,8 +381,16 @@
 
     const userDocs = await listCollection('users');
     if (userDocs.length && global.APP_CONFIG && global.APP_CONFIG.storageKeys) {
-      global.localStorage.setItem(global.APP_CONFIG.storageKeys.users || 'aga_hms_v2_users', JSON.stringify(userDocs));
-      total += userDocs.length;
+      const usersKey = global.APP_CONFIG.storageKeys.users || 'aga_hms_v2_users';
+      let localUsers = [];
+      try { localUsers = JSON.parse(global.localStorage.getItem(usersKey) || '[]'); } catch (e) { localUsers = []; }
+      const mergedUsers = userDocs.map((cloudUser) => {
+        if (cloudUser.pass) return cloudUser;
+        const local = localUsers.find((u) => u.id === cloudUser.id || u.username === cloudUser.username);
+        return local && local.pass ? { ...cloudUser, pass: local.pass } : cloudUser;
+      });
+      global.localStorage.setItem(usersKey, JSON.stringify(mergedUsers));
+      total += mergedUsers.length;
     }
 
     return { ok: true, count: total };
@@ -297,6 +425,13 @@
     listCollection,
     upsertDocument,
     saveDocument,
+    saveDocumentsBatch,
+    uploadVoucherImage,
+    signInWithPassword,
+    signOut,
+    currentAuthUser,
+    createAuthUser,
+    getDocument,
     removeDocument,
     deleteDocument,
     pushAllLocalToCloud,

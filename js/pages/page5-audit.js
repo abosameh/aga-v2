@@ -67,7 +67,7 @@
     const netDiffValue = all.reduce((s, a) => s + (Number(a.actualQty) - Number(a.systemQty)) * Number(a.unitPrice || 0), 0);
 
     document.getElementById('kpiAuditTotal').textContent = formatNumber(all.length);
-    document.getElementById('kpiAuditAccuracy').textContent = `${formatNumber(accuracy)}%`;
+    document.getElementById('kpiAuditAccuracy').textContent = `${formatNumber(accuracy)}٪`;
     document.getElementById('kpiAuditVariance').textContent = formatNumber(withDiff);
     const valEl = document.getElementById('kpiAuditValueDiff');
     valEl.textContent = `${netDiffValue > 0 ? '+' : ''}${formatCurrency(netDiffValue)}`;

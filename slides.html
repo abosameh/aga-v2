@@ -273,7 +273,7 @@
 
       document.getElementById('slItems').textContent = new Intl.NumberFormat('ar-EG').format(m.totalItems);
       document.getElementById('slValue').textContent = new Intl.NumberFormat('ar-EG').format(Math.round(m.totalValue)) + ' ج.م';
-      document.getElementById('slHealth').textContent = new Intl.NumberFormat('ar-EG').format(m.healthScore) + '%';
+      document.getElementById('slHealth').textContent = new Intl.NumberFormat('ar-EG').format(m.healthScore) + '٪';
 
       const entries = Object.entries(m.categoryTotals).map(([k, v]) => ({ k, u: v.units })).sort((a, b) => b.u - a.u).slice(0, 4);
       const maxU = Math.max(...entries.map((e) => e.u), 1);

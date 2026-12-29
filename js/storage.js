@@ -136,6 +136,7 @@
     const newRecord = {
       id: record.id || generateId(prefix),
       ...record,
+      schemaVersion: record.schemaVersion || 1,
       createdAt: record.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -156,6 +157,7 @@
       ...list[idx],
       ...patch,
       id: list[idx].id,
+      schemaVersion: patch.schemaVersion || list[idx].schemaVersion || 1,
       updatedAt: new Date().toISOString(),
     };
     list[idx] = updated;
@@ -267,6 +269,9 @@
             if (Array.isArray(data[k])) writeList(k, data[k]);
           });
           global.localStorage.setItem(getKeys().initialized, '1');
+          if (global.FIREBASE_ADAPTER && typeof global.FIREBASE_ADAPTER.pushAllLocalToCloud === 'function') {
+            global.FIREBASE_ADAPTER.pushAllLocalToCloud().catch(() => {});
+          }
           resolve(true);
         } catch (err) {
           reject(err);

@@ -3,76 +3,102 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // قواعد أمان قاعدة بيانات مخزن المستلزمات الطبية — مستشفى أجا النموذجي
-    // التطبيق يعمل على GitHub Pages باستخدام Firestore مباشرة.
-    // تتطلب كل عمليات القواعد المصادقة عبر Firebase Authentication.
+    // حماية البيانات حسب صلاحيات المستخدم المسجل (Firebase Auth + وثيقة المستخدم).
+    // وثيقة hospital_users/{uid} تحتوي: active (bool) و permissions (map).
+    // الحساب الأول (admin) يُنشأ يدويًا من كونسول Firebase:
+    //   Authentication: إضافة مستخدم بالبريد <username>@aga.local وكلمة المرور،
+    //   ثم إنشاء وثيقة hospital_users/{uid} بحقلي active=true و permissions كاملة.
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userPath() {
+      return /databases/$(database)/documents/hospital_users/$(request.auth.uid);
+    }
+
+    function hasUserDoc() {
+      return signedIn() && exists(userPath());
+    }
+
+    function isActiveUser() {
+      return hasUserDoc() && userPath().data.active == true;
+    }
+
+    function perm(key) {
+      return isActiveUser()
+        && userPath().data.permissions != null
+        && userPath().data.permissions[key] == true;
+    }
+
+    function canEdit() { return perm('canEdit'); }
+    function canDelete() { return perm('canDelete'); }
+    function canReconcile() { return perm('canReconcile'); }
+    function canManage() { return perm('canManageUsers'); }
 
     function isValidDoc() {
       return request.resource.data is map && request.resource.data.size() > 0;
     }
 
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    match /inventory_items/{itemId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && isValidDoc();
-      allow delete: if isSignedIn();
+    match /inventory_items/{docId} {
+      allow read: if isActiveUser();
+      allow create, update: if canEdit() && isValidDoc();
+      allow delete: if canDelete();
     }
 
     match /inbound_movements/{docId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && isValidDoc();
-      allow delete: if isSignedIn();
+      allow read: if isActiveUser();
+      allow create, update: if canEdit() && isValidDoc();
+      allow delete: if canDelete();
     }
 
     match /outbound_movements/{docId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && isValidDoc();
-      allow delete: if isSignedIn();
-    }
-
-    match /saved_reports/{docId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && isValidDoc();
-      allow delete: if isSignedIn();
-    }
-
-    match /inventory_audits/{docId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && isValidDoc();
-      allow delete: if isSignedIn();
-    }
-
-    match /contact_messages/{docId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && isValidDoc();
-      allow delete: if isSignedIn();
-    }
-
-    match /audit_events/{docId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && isValidDoc();
-      allow delete: if isSignedIn();
+      allow read: if isActiveUser();
+      allow create, update: if canEdit() && isValidDoc();
+      allow delete: if canDelete();
     }
 
     match /disbursement_vouchers/{docId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && isValidDoc();
-      allow delete: if isSignedIn();
+      allow read: if isActiveUser();
+      allow create, update: if canEdit() && isValidDoc();
+      allow delete: if canDelete();
     }
 
     match /inbound_vouchers/{docId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && isValidDoc();
-      allow delete: if isSignedIn();
+      allow read: if isActiveUser();
+      allow create, update: if canEdit() && isValidDoc();
+      allow delete: if canDelete();
+    }
+
+    match /saved_reports/{docId} {
+      allow read: if isActiveUser();
+      allow create, update: if canEdit() && isValidDoc();
+      allow delete: if canDelete();
+    }
+
+    match /inventory_audits/{docId} {
+      allow read: if isActiveUser();
+      allow create: if canEdit() && isValidDoc();
+      allow update: if (canEdit() || canReconcile()) && isValidDoc();
+      allow delete: if canDelete();
+    }
+
+    match /audit_events/{docId} {
+      allow read: if isActiveUser();
+      allow create: if isActiveUser() && isValidDoc();
+      allow update, delete: if canManage();
+    }
+
+    match /contact_messages/{docId} {
+      allow read: if perm('canManageUsers') || canDelete();
+      allow create: if isActiveUser() && isValidDoc();
+      allow update: if canManage() && isValidDoc();
+      allow delete: if canDelete();
     }
 
     match /hospital_users/{userId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && isValidDoc();
-      allow delete: if isSignedIn();
+      allow read: if isActiveUser() && (request.auth.uid == userId || canManage());
+      allow create, update, delete: if canManage() && isValidDoc();
     }
 
     // رفض الوصول لأي مجموعات أخرى غير معرفة بالنظام
