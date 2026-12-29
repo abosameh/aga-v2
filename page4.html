@@ -12,6 +12,81 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/pages.css">
+  <style>
+    .report-headline {
+      background: var(--hero-gradient);
+      color: var(--color-text-inverse);
+      border-radius: var(--radius-xl);
+      padding: var(--space-6);
+      margin-bottom: var(--space-6);
+      box-shadow: var(--shadow-md);
+    }
+    .report-headline .headline-eyebrow {
+      font-size: var(--text-sm);
+      font-weight: 700;
+      opacity: 0.85;
+      margin-bottom: var(--space-2);
+    }
+    .report-headline .headline-main {
+      font-size: var(--text-2xl);
+      font-weight: 800;
+      line-height: 1.5;
+      margin-bottom: var(--space-2);
+    }
+    .report-headline .headline-sub {
+      font-size: var(--text-base);
+      opacity: 0.92;
+      line-height: 1.8;
+    }
+    .report-insights {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: var(--space-4);
+      margin-bottom: var(--space-6);
+    }
+    .insight-card {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-5);
+      box-shadow: var(--shadow-xs);
+    }
+    .insight-card .insight-icon {
+      width: 40px; height: 40px;
+      display: grid; place-items: center;
+      border-radius: var(--radius-md);
+      background: var(--color-primary-soft);
+      color: var(--color-primary);
+      margin-bottom: var(--space-3);
+    }
+    .insight-card .insight-title { font-weight: 800; margin-bottom: var(--space-2); }
+    .insight-card .insight-body { font-size: var(--text-sm); color: var(--color-text-secondary); line-height: 1.8; }
+    .insight-card .insight-action { margin-top: var(--space-3); }
+    .report-customize {
+      display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: end;
+      margin-bottom: var(--space-6);
+    }
+    .report-customize .form-group { margin-bottom: 0; min-width: 180px; flex: 1; }
+    .recommendation-item {
+      display: flex; gap: var(--space-3); align-items: flex-start;
+      padding: var(--space-3) 0;
+      border-bottom: 1px solid var(--color-divider);
+    }
+    .recommendation-item:last-child { border-bottom: 0; }
+    .recommendation-num {
+      flex: 0 0 auto;
+      width: 28px; height: 28px;
+      display: grid; place-items: center;
+      border-radius: 50%;
+      background: var(--color-primary);
+      color: var(--color-text-inverse);
+      font-weight: 800; font-size: var(--text-sm);
+    }
+    @media print {
+      .report-customize { display: none !important; }
+      .insight-action { display: none !important; }
+    }
+  </style>
 </head>
 <body data-page="reports">
   <header id="appHeader"></header>
@@ -79,17 +154,46 @@
         </div>
       </section>
 
+      <!-- Story headline (auto-generated from live data) -->
+      <section class="report-headline" aria-live="polite">
+        <div class="headline-eyebrow">الخلاصة التنفيذية — تُحدَّث تلقائيًا من بيانات المخزون</div>
+        <div class="headline-main" id="reportHeadlineMain">جارٍ تحليل بيانات المخزون…</div>
+        <div class="headline-sub" id="reportHeadlineSub"></div>
+      </section>
+
+      <!-- Insight cards -->
+      <section class="report-insights" id="insightGrid" aria-label="رؤى رئيسية"></section>
+
+      <!-- Customization bar -->
+      <section class="card report-customize no-print" id="reportCustomizeBar">
+        <div class="form-group">
+          <label class="form-label" for="repDeptScope">نطاق الدفتر</label>
+          <select id="repDeptScope" class="form-control">
+            <option value="all">جميع الدفاتر</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="repDateFrom">من تاريخ</label>
+          <input type="date" id="repDateFrom" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="repDateTo">إلى تاريخ</label>
+          <input type="date" id="repDateTo" class="form-control">
+        </div>
+        <button type="button" class="btn btn-secondary" id="repFilterReset"><span data-icon="refresh"></span> إعادة تعيين</button>
+      </section>
+
       <!-- Charts Row -->
       <section class="charts-grid mb-6">
         <div class="card">
           <div class="card-header">
-            <h3 class="card-title"><span data-icon="layers"></span> قيمة المخزون حسب التصنيف</h3>
+            <h3 class="card-title"><span data-icon="layers"></span> أين تتركز قيمة المخزون؟ — القيمة حسب التصنيف</h3>
           </div>
           <div class="card-body chart-box" id="chartCategoryValue"></div>
         </div>
         <div class="card">
           <div class="card-header">
-            <h3 class="card-title"><span data-icon="report"></span> توزيع حالة الأصناف وتصنيف ABC</h3>
+            <h3 class="card-title"><span data-icon="report"></span> صحة المخزون في لمحة — توزيع الحالات وABC</h3>
           </div>
           <div class="card-body chart-box" id="chartStockStatus"></div>
         </div>
@@ -97,9 +201,17 @@
 
       <section class="card mb-6">
         <div class="card-header">
-          <h3 class="card-title"><span data-icon="hospital"></span> استهلاك الأقسام الطبية (إجمالي الوحدات المنصرفة)</h3>
+          <h3 class="card-title"><span data-icon="hospital"></span> من يستهلك أكثر؟ — استهلاك الأقسام الطبية (إجمالي الوحدات المنصرفة)</h3>
         </div>
         <div class="card-body" id="chartDeptUsage"></div>
+      </section>
+
+      <!-- Recommendations -->
+      <section class="card mb-6">
+        <div class="card-header">
+          <h3 class="card-title"><span data-icon="checkCircle"></span> التوصيات التنفيذية — إجراءات مقترحة من البيانات</h3>
+        </div>
+        <div class="card-body" id="recommendationsList"></div>
       </section>
 
       <!-- Tabs: Saved Reports CRUD vs Live Analytical Matrix -->

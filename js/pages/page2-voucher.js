@@ -481,6 +481,7 @@
       items,
       totalAmount: items.reduce((sum, it) => sum + it.total, 0),
       image: editedImageData || '',
+      storeDept: voucherDept,
       schemaVersion: 1,
       type: 'invoice',
       user: user ? user.name : 'أمين المخزن',
@@ -585,14 +586,35 @@
     }
   }
 
+  function invoiceScope(inv) {
+    if (inv.storeDept) return inv.storeDept;
+    const first = (inv.items || []).find((i) => i.itemId);
+    if (first && window.StorageService) {
+      const it = window.StorageService.getById('items', first.itemId);
+      if (it) return window.StorageService.inferStoreDept(it);
+    }
+    return null;
+  }
+
+  function sameInvoiceScope(a, b) {
+    return !a || !b || a === 'all' || b === 'all' || a === b;
+  }
+
+  function hasDuplicateInvoiceNumber(invoices, invoice, excludeIndex = -1) {
+    const scope = invoiceScope(invoice);
+    return invoices.some((inv, i) => i !== excludeIndex
+      && inv.invoiceNo === invoice.invoiceNo
+      && sameInvoiceScope(scope, invoiceScope(inv)));
+  }
+
   async function saveInvoiceForm() {
     if (savingInvoiceToCloud) return;
     if (!window.AuthService.hasPermission('canEdit')) { toast('صلاحية التعديل مطلوبة لحفظ إذن الإضافة', 'warning'); return; }
     const invoice = await buildInvoiceFromForm();
     if (!invoice) return;
     const invoices = readInvoices();
-    if (invoices.some((inv) => inv.invoiceNo === invoice.invoiceNo)) {
-      toast('يوجد إذن محفوظ بنفس رقم الإذن. حمّله من قائمة "إذن محفوظ" ثم اضغط "تحديث".', 'warning');
+    if (hasDuplicateInvoiceNumber(invoices, invoice)) {
+      toast('يوجد إذن محفوظ بنفس رقم الإذن في نفس القسم. حمّله من قائمة "إذن محفوظ" ثم اضغط "تحديث".', 'warning');
       return;
     }
     invoice.id = 'INV-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substring(2, 5).toUpperCase();
@@ -628,8 +650,8 @@
       toast('الإذن المحمّل غير موجود في الحفظ.', 'error');
       return;
     }
-    if (invoices.some((inv, i) => i !== index && inv.invoiceNo === invoice.invoiceNo)) {
-      toast('رقم الإذن مستخدم في إذن آخر محفوظ.', 'warning');
+    if (hasDuplicateInvoiceNumber(invoices, invoice, index)) {
+      toast('رقم الإذن مستخدم في إذن آخر محفوظ في نفس القسم.', 'warning');
       return;
     }
     const prev = invoices[index];
@@ -657,6 +679,11 @@
     const inv = readInvoices().find((i) => i.id === id);
     if (!inv) return;
     loadedInvoiceId = inv.id;
+    const savedScope = invoiceScope(inv);
+    if (savedScope && savedScope !== 'all') {
+      voucherDept = savedScope;
+      renderVoucherDeptTabs();
+    }
     populateSupplierOptions();
     const supplierSelect = document.getElementById('store-select');
     if (supplierSelect) supplierSelect.value = inv.supplierValue || inv.store || inv.supplier || '';
