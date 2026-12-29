@@ -30,8 +30,15 @@
 
     const filter = document.getElementById('outboundDeptFilter');
     if (filter) {
+      let customDepts = [];
+      try { customDepts = JSON.parse(window.localStorage.getItem('aga_v2_req_custom_departments') || '[]'); } catch (e) { customDepts = []; }
+      const allDepts = Array.from(new Set([
+        ...(window.REQ_DEPARTMENTS || []),
+        ...depts,
+        ...customDepts,
+      ]));
       filter.innerHTML = '<option value="">كل الأقسام</option>' +
-        depts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+        allDepts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
     }
   }
 

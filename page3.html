@@ -161,6 +161,7 @@
                 <select id="req-to-department" class="req-dept-select" title="إلى قسم">
                   <option value="">اختر القسم</option>
                 </select>
+                <button type="button" class="btn btn-secondary btn-sm" style="align-self:center;" onclick="addNewDepartment()" title="إضافة قسم جديد إلى القائمة"><span data-icon="plus"></span> إضافة قسم</button>
               </div>
               <div class="permiso-circle-wrap">
                 <div>رقم إذن الصرف</div>
@@ -316,17 +317,25 @@
         });
       }
 
-      const REQ_DEPARTMENTS = (window.APP_CONFIG && window.APP_CONFIG.departments && window.APP_CONFIG.departments.length)
-        ? window.APP_CONFIG.departments.slice()
-        : [
-          'قسم الاستقبال والطوارئ', 'قسم العناية المركزة', 'قسم التعقيم المركزي', 'قسم الحضّانات',
-          'قسم الباطنة العامة', 'قسم القلب والأوعية الدموية', 'قسم للصدر والأمراض الصدرية', 'قسم المخ والأعصاب',
-          'قسم الروماتيزم والتأهيل', 'قسم الجراحة العامة', 'قسم العظام والمفاصل', 'قسم الأطفال',
-          'قسم النساء والتوليد', 'عيادات الأنف والأذن و الحنجرة', 'عيادة الجراحة العامة و الأوعية الدموية',
-          'عيادة النساء و الولادة', 'عيادات الأمراض الباطنية', 'عيادة العظام', 'عيادة العيون', 'عيادة المسالك',
-          'الأشعة التداخلية', 'المعامل والتحاليل الطبية', 'بنك الدم', 'قسم المتوطنة',
-          'السجلات الطبية والإحصاء', 'التذاكر، الأرشيف، ونفقة الدولة'
-        ];
+      const REQ_BASE_DEPARTMENTS = [
+        'قسم الاستقبال والطوارئ', 'قسم العناية المركزة', 'قسم التعقيم المركزي', 'قسم الحضّانات',
+        'قسم الباطنة العامة', 'قسم القلب والأوعية الدموية', 'قسم للصدر والأمراض الصدرية', 'قسم المخ والأعصاب',
+        'قسم الروماتيزم والتأهيل', 'قسم الجراحة العامة', 'قسم العظام والمفاصل', 'قسم الأطفال',
+        'قسم النساء والتوليد', 'عيادات الأنف والأذن و الحنجرة', 'عيادة الجراحة العامة و الأوعية الدموية',
+        'عيادة النساء و الولادة', 'عيادات الأمراض الباطنية', 'عيادة العظام', 'عيادة العيون', 'عيادة المسالك',
+        'الأشعة التداخلية', 'المعامل والتحاليل الطبية', 'بنك الدم', 'قسم المتوطنة',
+        'السجلات الطبية والإحصاء', 'التذاكر، الأرشيف، ونفقة الدولة'
+      ];
+      const REQ_CUSTOM_DEPTS_KEY = 'aga_v2_req_custom_departments';
+
+      function loadCustomReqDepartments() {
+        try { return JSON.parse(localStorage.getItem(REQ_CUSTOM_DEPTS_KEY) || '[]'); } catch (e) { return []; }
+      }
+
+      function getReqDepartments() {
+        return [...REQ_BASE_DEPARTMENTS, ...loadCustomReqDepartments().filter((d) => !REQ_BASE_DEPARTMENTS.includes(d))];
+      }
+      window.REQ_DEPARTMENTS = getReqDepartments();
 
       function reqItemOptions() {
         let html = '<option value="">اختر صنفًا</option>';
@@ -463,8 +472,29 @@
       function populateReqDeptSelect() {
         const sel = document.getElementById('req-to-department');
         if (!sel) return;
+        const current = sel.value;
         sel.innerHTML = '<option value="">اختر القسم</option>';
-        REQ_DEPARTMENTS.forEach(name => sel.add(new Option(name, name)));
+        getReqDepartments().forEach(name => sel.add(new Option(name, name)));
+        if (current && Array.from(sel.options).some((o) => o.value === current)) sel.value = current;
+      }
+
+      function addNewDepartment() {
+        const name = window.prompt('اسم القسم الجديد:', '');
+        if (name == null) return;
+        const cleaned = String(name).trim();
+        if (cleaned.length < 2) { alert('يرجى إدخال اسم قسم صحيح.'); return; }
+        if (getReqDepartments().includes(cleaned)) { alert('هذا القسم موجود بالفعل في القائمة.'); return; }
+        const custom = loadCustomReqDepartments();
+        custom.push(cleaned);
+        try { localStorage.setItem(REQ_CUSTOM_DEPTS_KEY, JSON.stringify(custom)); }
+        catch (e) { alert('فشل حفظ القسم الجديد محليًا.'); return; }
+        window.REQ_DEPARTMENTS = getReqDepartments();
+        populateReqDeptSelect();
+        document.getElementById('req-to-department').value = cleaned;
+        const filterSel = document.getElementById('outboundDeptFilter');
+        if (filterSel && !Array.from(filterSel.options).some((o) => o.value === cleaned)) {
+          filterSel.add(new Option(cleaned, cleaned));
+        }
       }
 
       function populateReqDateSelects() {
@@ -855,6 +885,7 @@
       window.saveRequisition = saveRequisition;
       window.updateRequisition = updateRequisition;
       window.addRequisitionRow = addRequisitionRow;
+      window.addNewDepartment = addNewDepartment;
       window.newRequisition = newRequisition;
       window.loadSavedRequisition = loadSavedRequisition;
       window.removeReqImage = removeReqImage;
