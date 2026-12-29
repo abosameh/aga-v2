@@ -151,6 +151,30 @@
     }
   }
 
+  async function waitForAuthUser(timeoutMs = 4000) {
+    try {
+      const fb = await ensureSdkLoaded();
+      return await new Promise((resolve) => {
+        let done = false;
+        let unsub = null;
+        const finish = (u) => {
+          if (done) return;
+          done = true;
+          try { if (unsub) unsub(); } catch (e) {}
+          resolve(u ? { uid: u.uid, email: u.email || '' } : null);
+        };
+        unsub = fb.auth().onAuthStateChanged(finish, () => finish(null));
+        setTimeout(() => {
+          let current = null;
+          try { current = fb.auth().currentUser; } catch (e) {}
+          finish(current);
+        }, timeoutMs);
+      });
+    } catch (err) {
+      return null;
+    }
+  }
+
   async function createAuthUser(email, password) {
     try {
       const settings = getSettings();
@@ -430,6 +454,7 @@
     signInWithPassword,
     signOut,
     currentAuthUser,
+    waitForAuthUser,
     createAuthUser,
     getDocument,
     removeDocument,

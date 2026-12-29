@@ -440,7 +440,12 @@
     const pageId = document.body.dataset.page || 'home';
     renderNavbar(pageId);
     renderFooter();
-    if (global.AuthService && !global.AuthService.getCurrentUser()) {
+    if (global.AuthService && typeof global.AuthService.validateSession === 'function') {
+      global.AuthService.validateSession().then(() => {
+        renderNavbar(pageId);
+        if (!global.AuthService.getCurrentUser()) setTimeout(() => openLoginModal(), 300);
+      });
+    } else if (global.AuthService && !global.AuthService.getCurrentUser()) {
       setTimeout(() => openLoginModal(), 600);
     }
     document.addEventListener('keydown', (e) => {

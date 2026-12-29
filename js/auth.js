@@ -328,6 +328,24 @@
     }
   }
 
+  async function validateSession() {
+    const session = getCurrentUser();
+    if (!session) return null;
+    const adapter = global.FIREBASE_ADAPTER;
+    if (!adapter || typeof adapter.waitForAuthUser !== 'function') return session;
+    const authUser = await adapter.waitForAuthUser(4000);
+    if (!authUser) {
+      if (!session.localOnly) global.localStorage.removeItem(getSessionKey());
+      return session.localOnly ? session : null;
+    }
+    if (session.localOnly) return session;
+    if (!session.uid || session.uid !== authUser.uid) {
+      global.localStorage.removeItem(getSessionKey());
+      return null;
+    }
+    return session;
+  }
+
   function hasPermission(perm) {
     const user = getCurrentUser();
     if (!user || user.localOnly) return false;
@@ -350,6 +368,7 @@
     defaultPermissionsForRole,
     authEmailForUsername,
     getCurrentUser,
+    validateSession,
     login,
     logout,
     hasPermission,
