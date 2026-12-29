@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>المنصرف الشهري | مستشفى أجا النموذجي</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
+  <style>
+    .monthly-controls {
+      display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: end;
+      margin-bottom: var(--space-6);
+    }
+    .monthly-controls .form-group { margin-bottom: 0; min-width: 200px; flex: 1; }
+    .monthly-table tfoot td {
+      font-weight: 800;
+      background: var(--color-primary-soft);
+      border-top: 2px solid var(--color-primary);
+    }
+    @media print {
+      .monthly-controls { display: none !important; }
+    }
+  </style>
+</head>
+<body data-page="monthly">
+  <header id="appHeader"></header>
+
+  <main>
+    <div class="page-header">
+      <div class="container page-header-inner">
+        <div>
+          <nav class="breadcrumb" aria-label="مسار التنقل">
+            <a href="index.html">الرئيسية</a>
+            <span>/</span>
+            <span>المنصرف الشهري</span>
+          </nav>
+          <h1 class="page-title">
+            <span class="page-title-icon" data-icon="report"></span>
+            المنصرف الشهري — كشف حركة المخزون الشهري
+          </h1>
+          <p class="page-desc">كشف شهري دوري بأرصدة أول الشهر والوارد والمنصرف خلال الشهر والرصيد الحالي لكل صنف، مجمّعًا من أذون الإضافة والصرف المحفوظة.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-secondary" id="exportMonthlyCsvBtn"><span data-icon="download"></span> تصدير CSV</button>
+          <button type="button" class="btn btn-secondary" onclick="window.print()"><span data-icon="print"></span> طباعة الكشف</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="container" style="padding-block: var(--space-6);">
+      <div id="printHeaderMount"></div>
+
+      <section class="mb-6 no-print" aria-label="أقسام ودفاتر المخزن">
+        <div class="tabs" id="monthlyDeptTabs" role="tablist" style="width:100%;justify-content:flex-start;"></div>
+      </section>
+
+      <section class="card monthly-controls no-print">
+        <div class="form-group">
+          <label class="form-label" for="monthlyMonthInput">الشهر</label>
+          <input type="month" id="monthlyMonthInput" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="monthlySearchInput">بحث بالصنف أو رقم الصفحة</label>
+          <input type="search" id="monthlySearchInput" class="form-control" placeholder="ابحث باسم الصنف أو رقم الصفحة...">
+        </div>
+        <label class="flex items-center gap-2" style="cursor:pointer;padding-bottom:8px;">
+          <input type="checkbox" id="monthlyActiveOnly">
+          <span class="fw-bold">الأصناف المتحركة فقط في الشهر</span>
+        </label>
+      </section>
+
+      <section class="kpi-grid mb-6" aria-label="مؤشرات الشهر">
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">أصناف النطاق</div>
+            <div class="kpi-value" id="kpiMonthlyItems">0</div>
+            <div class="kpi-meta">صنف مشمول في الكشف</div>
+          </div>
+          <div class="kpi-icon blue" data-icon="box"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">إجمالي الوارد في الشهر</div>
+            <div class="kpi-value" id="kpiMonthlyIn">0</div>
+            <div class="kpi-meta">من أذون الإضافة</div>
+          </div>
+          <div class="kpi-icon green" data-icon="arrowDown"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">إجمالي المنصرف في الشهر</div>
+            <div class="kpi-value" id="kpiMonthlyOut">0</div>
+            <div class="kpi-meta">من أذون الصرف</div>
+          </div>
+          <div class="kpi-icon teal" data-icon="arrowUp"></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">إجمالي الرصيد الحالي</div>
+            <div class="kpi-value" id="kpiMonthlyClosing">0</div>
+            <div class="kpi-meta">وحدة في نهاية الشهر</div>
+          </div>
+          <div class="kpi-icon amber" data-icon="layers"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h3 class="card-title"><span data-icon="report"></span> <span id="monthlyTableTitle">كشف المنصرف الشهري</span></h3>
+          <span class="badge badge-neutral" id="monthlyResultCount">0 صنف</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table monthly-table">
+            <thead>
+              <tr>
+                <th>رقم الصفحة</th>
+                <th>اسم الصنف</th>
+                <th>الوحدة</th>
+                <th>الرصيد</th>
+                <th>الوارد</th>
+                <th>المنصرف</th>
+                <th>الرصيد الحالي</th>
+              </tr>
+            </thead>
+            <tbody id="monthlyTableBody"></tbody>
+            <tfoot>
+              <tr>
+                <td colspan="3">الإجمالي</td>
+                <td id="monthlyTotalOpening">0</td>
+                <td id="monthlyTotalIn">0</td>
+                <td id="monthlyTotalOut">0</td>
+                <td id="monthlyTotalClosing">0</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="appFooter"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/firebase-config.js?v=3"></script>
+  <script src="js/seed-data.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/auth.js?v=3"></script>
+  <script src="js/ui.js?v=3"></script>
+  <script src="js/pages/page6-monthly.js"></script>
+</body>
+</html>

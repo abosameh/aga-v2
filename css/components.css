@@ -981,6 +981,12 @@ select.form-control {
   }
 }
 
+@media (max-width: 1400px) {
+  .brand-sub {
+    display: none;
+  }
+}
+
 @media (max-width: 680px) {
   .container {
     padding-inline: var(--space-4);

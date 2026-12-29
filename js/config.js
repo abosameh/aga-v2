@@ -41,6 +41,7 @@
       { id: 'items', href: 'page1.html', title: 'الأصناف', icon: 'box' },
       { id: 'inbound', href: 'page2.html', title: 'حركات الدخول', icon: 'arrowDown' },
       { id: 'outbound', href: 'page3.html', title: 'حركات الخروج', icon: 'arrowUp' },
+      { id: 'monthly', href: 'page6.html', title: 'المنصرف الشهري', icon: 'report' },
       { id: 'reports', href: 'page4.html', title: 'التقارير', icon: 'report' },
       { id: 'audit', href: 'page5.html', title: 'الجرد', icon: 'audit' },
       { id: 'admin', href: 'admin.html', title: 'الإدارة', icon: 'shield' },
