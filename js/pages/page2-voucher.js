@@ -551,7 +551,18 @@
       const item = window.StorageService ? window.StorageService.getById('items', line.itemId) : null;
       if (item) entries.push({ collection: 'items', id: item.id, payload: item });
     });
-    const result = await adapter.saveDocumentsBatch(entries);
+    let result = await adapter.saveDocumentsBatch(entries);
+    if (!result || !result.ok) {
+      let failedInfo = '';
+      for (const entry of entries) {
+        const single = await adapter.saveDocument(entry.collection, entry.id, entry.payload);
+        if (!single || !single.ok) {
+          failedInfo = `(${entry.collection}/${entry.id}: ${(single && single.error) || 'خطأ غير معروف'})`;
+          break;
+        }
+      }
+      result = failedInfo ? { ok: false, error: `${(result && result.error) || 'خطأ غير معروف'} — المرفوض: ${failedInfo}` } : { ok: true };
+    }
     if (result && result.ok) {
       setVoucherSaveStatus('ok', `✓ تم ${verb} إذن الإضافة رقم ${invoice.invoiceNo} بنجاح في Firestore`);
     } else {

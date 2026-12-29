@@ -640,7 +640,18 @@
             if (item) entries.push({ collection: 'items', id: item.id, payload: item });
           });
         }
-        const result = await adapter.saveDocumentsBatch(entries);
+        let result = await adapter.saveDocumentsBatch(entries);
+        if (!result || !result.ok) {
+          let failedInfo = '';
+          for (const entry of entries) {
+            const single = await adapter.saveDocument(entry.collection, entry.id, entry.payload);
+            if (!single || !single.ok) {
+              failedInfo = `(${entry.collection}/${entry.id}: ${(single && single.error) || 'خطأ غير معروف'})`;
+              break;
+            }
+          }
+          result = failedInfo ? { ok: false, error: `${(result && result.error) || 'خطأ غير معروف'} — المرفوض: ${failedInfo}` } : { ok: true };
+        }
         if (result && result.ok) {
           setReqSaveStatus('ok', `✓ تم ${verb} إذن الصرف بنجاح في Firestore (رقم الحفظ: ${data.id})`);
         } else {
