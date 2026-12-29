@@ -175,6 +175,17 @@
     }
   }
 
+  async function onAuthChange(callback) {
+    try {
+      const fb = await ensureSdkLoaded();
+      return fb.auth().onAuthStateChanged((user) => {
+        callback(user ? { uid: user.uid, email: user.email || '' } : null);
+      });
+    } catch (err) {
+      return null;
+    }
+  }
+
   async function createAuthUser(email, password) {
     try {
       const settings = getSettings();
@@ -455,6 +466,7 @@
     signOut,
     currentAuthUser,
     waitForAuthUser,
+    onAuthChange,
     createAuthUser,
     getDocument,
     removeDocument,

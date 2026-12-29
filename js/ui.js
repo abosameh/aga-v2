@@ -440,6 +440,18 @@
     const pageId = document.body.dataset.page || 'home';
     renderNavbar(pageId);
     renderFooter();
+    if (global.FIREBASE_ADAPTER && typeof global.FIREBASE_ADAPTER.onAuthChange === 'function') {
+      global.FIREBASE_ADAPTER.onAuthChange((authUser) => {
+        if (!authUser && global.AuthService) {
+          const current = global.AuthService.getCurrentUser();
+          if (current && current.uid) {
+            global.AuthService.logout();
+            renderNavbar(pageId);
+            setTimeout(() => openLoginModal(), 300);
+          }
+        }
+      });
+    }
     if (global.AuthService && typeof global.AuthService.validateSession === 'function') {
       global.AuthService.validateSession().then(() => {
         renderNavbar(pageId);

@@ -542,6 +542,18 @@
       return;
     }
     setVoucherSaveStatus('pending', 'جارٍ حفظ إذن الإضافة في Firestore…');
+    if (typeof adapter.waitForAuthUser === 'function' && !adapter.currentAuthUser()) {
+      await adapter.waitForAuthUser(5000);
+    }
+    if (typeof adapter.currentAuthUser === 'function' && !adapter.currentAuthUser()) {
+      const sessionUser = window.AuthService.getCurrentUser();
+      if (sessionUser && sessionUser.uid) {
+        window.AuthService.logout();
+        if (window.UIService && window.UIService.openLoginModal) window.UIService.openLoginModal();
+        setVoucherSaveStatus('error', 'انتهت جلسة Firebase — سجّل الدخول من جديد ثم احفظ مرة أخرى (حُفظ محليًا فقط).');
+        return;
+      }
+    }
     const cloudInvoice = { ...invoice };
     if (cloudInvoice.image && cloudInvoice.image.length > 900000) cloudInvoice.image = '';
     const entries = [{ collection: 'invoices', id: invoice.id, payload: cloudInvoice }];

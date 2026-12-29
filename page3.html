@@ -626,6 +626,19 @@
           return;
         }
         setReqSaveStatus('pending', 'جارٍ حفظ إذن الصرف في Firestore…');
+        if (typeof adapter.waitForAuthUser === 'function' && !adapter.currentAuthUser()) {
+          await adapter.waitForAuthUser(5000);
+        }
+        if (typeof adapter.currentAuthUser === 'function' && !adapter.currentAuthUser()) {
+          const sessionUser = window.AuthService.getCurrentUser();
+          if (sessionUser && sessionUser.uid) {
+            window.AuthService.logout();
+            if (window.UIService && window.UIService.renderNavbar) window.UIService.renderNavbar(document.body.dataset.page || 'home');
+            if (window.UIService && window.UIService.openLoginModal) window.UIService.openLoginModal();
+            setReqSaveStatus('error', 'انتهت جلسة Firebase — سجّل الدخول من جديد ثم احفظ مرة أخرى (حُفظ محليًا فقط).');
+            return;
+          }
+        }
         const cloudData = { ...data };
         if (cloudData.image && cloudData.image.length > 900000) cloudData.image = '';
         const entries = [{ collection: 'requisitions', id: data.id, payload: cloudData }];
