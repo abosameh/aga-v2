@@ -17,24 +17,32 @@ service cloud.firestore {
       return /databases/$(database)/documents/hospital_users/$(request.auth.uid);
     }
 
-    function hasUserDoc() {
-      return signedIn() && exists(userPath());
+    function userDoc() {
+      let doc = get(userPath());
+      return doc != null ? doc.data : null;
     }
 
     function isActiveUser() {
-      return hasUserDoc() && userPath().data.active == true;
+      let doc = userDoc();
+      return signedIn() && doc != null && doc.active == true;
     }
 
-    function perm(key) {
-      return isActiveUser()
-        && userPath().data.permissions != null
-        && userPath().data.permissions[key] == true;
+    function canEdit() {
+      let doc = userDoc();
+      return isActiveUser() && doc != null && doc.permissions != null && doc.permissions.canEdit == true;
     }
-
-    function canEdit() { return perm('canEdit'); }
-    function canDelete() { return perm('canDelete'); }
-    function canReconcile() { return perm('canReconcile'); }
-    function canManage() { return perm('canManageUsers'); }
+    function canDelete() {
+      let doc = userDoc();
+      return isActiveUser() && doc != null && doc.permissions != null && doc.permissions.canDelete == true;
+    }
+    function canReconcile() {
+      let doc = userDoc();
+      return isActiveUser() && doc != null && doc.permissions != null && doc.permissions.canReconcile == true;
+    }
+    function canManage() {
+      let doc = userDoc();
+      return isActiveUser() && doc != null && doc.permissions != null && doc.permissions.canManageUsers == true;
+    }
 
     function isValidDoc() {
       return request.resource.data is map && request.resource.data.size() > 0;
@@ -97,7 +105,8 @@ service cloud.firestore {
     }
 
     match /hospital_users/{userId} {
-      allow read: if isActiveUser() && (request.auth.uid == userId || canManage());
+      allow get: if signedIn() && request.auth.uid == userId;
+      allow list: if canManage();
       allow create, update, delete: if canManage() && isValidDoc();
     }
 
