@@ -556,12 +556,15 @@
       let failedInfo = '';
       for (const entry of entries) {
         const single = await adapter.saveDocument(entry.collection, entry.id, entry.payload);
-        if (!single || !single.ok) {
+        if ((!single || !single.ok) && !failedInfo) {
           failedInfo = `(${entry.collection}/${entry.id}: ${(single && single.error) || 'خطأ غير معروف'})`;
-          break;
         }
       }
-      result = failedInfo ? { ok: false, error: `${(result && result.error) || 'خطأ غير معروف'} — المرفوض: ${failedInfo}` } : { ok: true };
+      const authUid = adapter.currentAuthUser ? (adapter.currentAuthUser() || {}).uid : null;
+      const sessionUser = window.AuthService.getCurrentUser();
+      const diag = `authUid=${authUid || 'none'} sessionUid=${(sessionUser && sessionUser.uid) || 'none'}`;
+      console.error('Voucher cloud save failed:', result && result.error, failedInfo, diag);
+      result = failedInfo ? { ok: false, error: `${(result && result.error) || 'خطأ غير معروف'} — المرفوض: ${failedInfo} [${diag}]` } : { ok: true };
     }
     if (result && result.ok) {
       setVoucherSaveStatus('ok', `✓ تم ${verb} إذن الإضافة رقم ${invoice.invoiceNo} بنجاح في Firestore`);
