@@ -91,6 +91,30 @@
       outboundMap[m.itemId] = (outboundMap[m.itemId] || 0) + Number(m.qty || 0);
     });
 
+    const toNum = (v) => Number(String(v ?? '')
+      .replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c))
+      .replace(/[۰-۹]/g, (c) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c))
+      .replace(/[^0-9.\-]/g, '')) || 0;
+    const readLegacy = (key) => {
+      try { return JSON.parse(window.localStorage.getItem(key) || '[]'); } catch (e) { return []; }
+    };
+
+    const inboundInvoiceIds = new Set(inbound.map((m) => m.invoiceId).filter(Boolean));
+    readLegacy('med_inv_invoices').forEach((inv) => {
+      if (!inv || inboundInvoiceIds.has(inv.id)) return;
+      (inv.items || []).forEach((it) => {
+        if (it.itemId) inboundMap[it.itemId] = (inboundMap[it.itemId] || 0) + toNum(it.quantity);
+      });
+    });
+
+    const outboundRequisitionIds = new Set(outbound.map((m) => m.requisitionId).filter(Boolean));
+    readLegacy('med_inv_requisitions').forEach((req) => {
+      if (!req || outboundRequisitionIds.has(req.id)) return;
+      (req.rows || []).forEach((row) => {
+        if (row.itemId) outboundMap[row.itemId] = (outboundMap[row.itemId] || 0) + toNum(row.dispensed);
+      });
+    });
+
     return { inboundMap, outboundMap };
   }
 
