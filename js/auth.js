@@ -79,6 +79,22 @@
     return readStoredUsers().find((u) => u.id === id) || null;
   }
 
+  function cloudSaveUser(record) {
+    const adapter = global.FIREBASE_ADAPTER;
+    if (!adapter || typeof adapter.saveDocument !== 'function') {
+      return Promise.resolve({ ok: false, disabled: true, error: 'خدمة Firestore غير متاحة' });
+    }
+    return adapter.saveDocument('users', record.id, record);
+  }
+
+  function cloudDeleteUser(id) {
+    const adapter = global.FIREBASE_ADAPTER;
+    if (!adapter || typeof adapter.removeDocument !== 'function') {
+      return Promise.resolve({ ok: false, disabled: true, error: 'خدمة Firestore غير متاحة' });
+    }
+    return adapter.removeDocument('users', id);
+  }
+
   function addUser({ username, password, name, title, role, permissions, active = true }) {
     const cleanUsername = String(username || '').trim().toLowerCase();
     if (!cleanUsername || cleanUsername.length < 3) {
@@ -106,14 +122,12 @@
     });
     users.push(created);
     writeStoredUsers(users);
-    if (global.FIREBASE_ADAPTER && global.FIREBASE_ADAPTER.isReady && global.FIREBASE_ADAPTER.isReady()) {
-      global.FIREBASE_ADAPTER.upsertDocument('users', created.id, created).catch(() => {});
-    }
+    const cloud = cloudSaveUser(created);
     if (global.AnalyticsService) {
       global.AnalyticsService.trackEvent('إضافة مستخدم', 'الإدارة', `${created.name} (${created.username})`);
     }
     const { pass, ...safe } = created;
-    return { ok: true, user: safe };
+    return { ok: true, user: safe, cloud };
   }
 
   function updateUser(id, patch) {
@@ -157,14 +171,12 @@
       global.localStorage.setItem(getSessionKey(), JSON.stringify(nextSession));
     }
 
-    if (global.FIREBASE_ADAPTER && global.FIREBASE_ADAPTER.isReady && global.FIREBASE_ADAPTER.isReady()) {
-      global.FIREBASE_ADAPTER.upsertDocument('users', updated.id, updated).catch(() => {});
-    }
+    const cloud = cloudSaveUser(updated);
     if (global.AnalyticsService) {
       global.AnalyticsService.trackEvent('تحديث صلاحيات', 'الإدارة', `${updated.name} (${updated.role})`);
     }
     const { pass, ...safe } = updated;
-    return { ok: true, user: safe };
+    return { ok: true, user: safe, cloud };
   }
 
   function removeUser(id) {
@@ -182,13 +194,11 @@
     }
 
     writeStoredUsers(users.filter((u) => u.id !== id));
-    if (global.FIREBASE_ADAPTER && global.FIREBASE_ADAPTER.isReady && global.FIREBASE_ADAPTER.isReady()) {
-      global.FIREBASE_ADAPTER.deleteDocument('users', id).catch(() => {});
-    }
+    const cloud = cloudDeleteUser(id);
     if (global.AnalyticsService) {
       global.AnalyticsService.trackEvent('حذف مستخدم', 'الإدارة', target.name);
     }
-    return { ok: true };
+    return { ok: true, cloud };
   }
 
   function getCurrentUser() {

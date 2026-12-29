@@ -115,6 +115,22 @@
     return getAll(collectionKey).find((row) => String(row.id) === String(id)) || null;
   }
 
+  function syncRecordToCloud(collectionKey, id, record) {
+    const adapter = global.FIREBASE_ADAPTER;
+    if (!adapter || typeof adapter.saveDocument !== 'function') return;
+    const settings = adapter.getSettings ? adapter.getSettings() : null;
+    if (settings && settings.autoSync === false) return;
+    adapter.saveDocument(collectionKey, id, record);
+  }
+
+  function removeRecordFromCloud(collectionKey, id) {
+    const adapter = global.FIREBASE_ADAPTER;
+    if (!adapter || typeof adapter.removeDocument !== 'function') return;
+    const settings = adapter.getSettings ? adapter.getSettings() : null;
+    if (settings && settings.autoSync === false) return;
+    adapter.removeDocument(collectionKey, id);
+  }
+
   function add(collectionKey, record, prefix = 'REC') {
     const list = getAll(collectionKey);
     const newRecord = {
@@ -125,9 +141,7 @@
     };
     list.unshift(newRecord);
     writeList(collectionKey, list);
-    if (global.FIREBASE_ADAPTER && global.FIREBASE_ADAPTER.isReady && global.FIREBASE_ADAPTER.isReady()) {
-      global.FIREBASE_ADAPTER.upsertDocument(collectionKey, newRecord.id, newRecord).catch(() => {});
-    }
+    syncRecordToCloud(collectionKey, newRecord.id, newRecord);
     if (global.AnalyticsService) {
       global.AnalyticsService.trackEvent('إضافة', collectionKey, newRecord.name || newRecord.itemName || newRecord.title || newRecord.id);
     }
@@ -146,9 +160,7 @@
     };
     list[idx] = updated;
     writeList(collectionKey, list);
-    if (global.FIREBASE_ADAPTER && global.FIREBASE_ADAPTER.isReady && global.FIREBASE_ADAPTER.isReady()) {
-      global.FIREBASE_ADAPTER.upsertDocument(collectionKey, updated.id, updated).catch(() => {});
-    }
+    syncRecordToCloud(collectionKey, updated.id, updated);
     if (global.AnalyticsService) {
       global.AnalyticsService.trackEvent('تعديل', collectionKey, updated.name || updated.itemName || updated.title || updated.id);
     }
@@ -160,9 +172,7 @@
     const target = list.find((row) => String(row.id) === String(id));
     const filtered = list.filter((row) => String(row.id) !== String(id));
     writeList(collectionKey, filtered);
-    if (target && global.FIREBASE_ADAPTER && global.FIREBASE_ADAPTER.isReady && global.FIREBASE_ADAPTER.isReady()) {
-      global.FIREBASE_ADAPTER.deleteDocument(collectionKey, id).catch(() => {});
-    }
+    if (target) removeRecordFromCloud(collectionKey, id);
     if (target && global.AnalyticsService) {
       global.AnalyticsService.trackEvent('حذف', collectionKey, target.name || target.itemName || target.title || target.id);
     }

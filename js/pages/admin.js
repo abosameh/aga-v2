@@ -27,6 +27,34 @@
     return window.AuthService.hasPermission('canManageUsers');
   }
 
+  let savingUserToCloud = false;
+
+  function setCloudStatus(elementId, kind, message) {
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    el.hidden = !message;
+    el.className = 'admin-cloud-status' + (kind ? ' save-status-' + kind : '');
+    el.textContent = message || '';
+  }
+
+  async function awaitCloudResult(res) {
+    if (!res || !res.cloud || typeof res.cloud.then !== 'function') {
+      return { ok: false, error: 'لم يتم بدء الحفظ السحابي' };
+    }
+    return res.cloud;
+  }
+
+  function reportCloudResult(okMessage, localOnlyPrefix, result) {
+    if (result && result.ok) {
+      setCloudStatus('admin-cloud-status', 'ok', okMessage);
+      setCloudStatus('user-save-status', 'ok', okMessage);
+    } else {
+      setCloudStatus('admin-cloud-status', 'error', `${localOnlyPrefix}: ${(result && result.error) || 'خطأ غير معروف'}`);
+      setCloudStatus('user-save-status', 'error', `${localOnlyPrefix}: ${(result && result.error) || 'خطأ غير معروف'}`);
+    }
+    return Boolean(result && result.ok);
+  }
+
   function renderKpis() {
     const users = window.AuthService.getUsers();
     const active = users.filter((u) => u.active !== false).length;
@@ -177,6 +205,7 @@
       return;
     }
     document.getElementById('userForm').reset();
+    setCloudStatus('user-save-status', null, '');
     document.getElementById('userIdField').value = '';
     document.getElementById('userRoleField').value = 'storekeeper';
     document.getElementById('userActiveField').checked = true;
@@ -194,6 +223,7 @@
     }
     const u = window.AuthService.getUserById(id);
     if (!u) return;
+    setCloudStatus('user-save-status', null, '');
     document.getElementById('userIdField').value = u.id;
     document.getElementById('userFullNameField').value = u.name;
     document.getElementById('userUsernameField').value = u.username;
@@ -211,8 +241,9 @@
     openModal('userModal');
   }
 
-  function handleSaveUser(e) {
+  async function handleSaveUser(e) {
     e.preventDefault();
+    if (savingUserToCloud) return;
     if (!canManage()) {
       toast('صلاحية إدارة المستخدمين مطلوبة', 'warning');
       return;
@@ -239,12 +270,27 @@
       toast(res.error || 'تعذّر حفظ المستخدم', 'error');
       return;
     }
+    setCloudStatus('user-save-status', 'pending', 'جارٍ حفظ المستخدم في Firestore…');
+    setCloudStatus('admin-cloud-status', 'pending', 'جارٍ حفظ المستخدم في Firestore…');
+    savingUserToCloud = true;
+    let cloudResult;
+    try { cloudResult = await awaitCloudResult(res); }
+    finally { savingUserToCloud = false; }
+    const okMessage = id
+      ? `✓ تم تحديث بيانات وصلاحيات المستخدم ${name} بنجاح في Firestore`
+      : `✓ تمت إضافة المستخدم ${name} بنجاح في Firestore`;
+    const cloudOk = reportCloudResult(okMessage, 'حُفظ المستخدم محليًا فقط — تعذّر الحفظ في Firestore', cloudResult);
     closeModal('userModal');
-    toast(id ? 'تم تحديث بيانات وصلاحيات المستخدم' : 'تمت إضافة المستخدم بنجاح', 'success');
+    if (cloudOk) {
+      toast(id ? 'تم تحديث بيانات وصلاحيات المستخدم' : 'تمت إضافة المستخدم بنجاح', 'success');
+    } else {
+      toast(`حُفظ محليًا فقط — تعذّر الحفظ في Firestore: ${(cloudResult && cloudResult.error) || 'خطأ غير معروف'}`, 'error', 5000);
+    }
     render();
   }
 
   async function handleToggleUser(id) {
+    if (savingUserToCloud) return;
     if (!canManage()) {
       toast('صلاحية إدارة المستخدمين مطلوبة', 'warning');
       return;
@@ -256,7 +302,18 @@
       toast(res.error, 'error');
       return;
     }
-    toast(res.user.active ? `تم تفعيل حساب ${res.user.name}` : `تم تعطيل حساب ${res.user.name}`, 'info');
+    setCloudStatus('admin-cloud-status', 'pending', 'جارٍ حفظ حالة المستخدم في Firestore…');
+    savingUserToCloud = true;
+    let cloudResult;
+    try { cloudResult = await awaitCloudResult(res); }
+    finally { savingUserToCloud = false; }
+    const cloudOk = reportCloudResult(
+      `✓ تم ${res.user.active ? 'تفعيل' : 'تعطيل'} حساب ${res.user.name} بنجاح في Firestore`,
+      'حُدّث المستخدم محليًا فقط — تعذّر الحفظ في Firestore',
+      cloudResult
+    );
+    toast(res.user.active ? `تم تفعيل حساب ${res.user.name}` : `تم تعطيل حساب ${res.user.name}`, cloudOk ? 'info' : 'error');
+    if (!cloudOk) toast(`تعذّر الحفظ في Firestore: ${(cloudResult && cloudResult.error) || 'خطأ غير معروف'}`, 'error', 5000);
     render();
   }
 
@@ -274,12 +331,23 @@
       danger: true,
     });
     if (!ok) return;
+    if (savingUserToCloud) return;
     const res = window.AuthService.removeUser(id);
     if (!res.ok) {
       toast(res.error, 'error');
       return;
     }
-    toast('تم حذف المستخدم بنجاح', 'info');
+    setCloudStatus('admin-cloud-status', 'pending', 'جارٍ حذف المستخدم من Firestore…');
+    savingUserToCloud = true;
+    let cloudResult;
+    try { cloudResult = await awaitCloudResult(res); }
+    finally { savingUserToCloud = false; }
+    const cloudOk = reportCloudResult(
+      `✓ تم حذف المستخدم ${u.name} (${u.username}) من Firestore بنجاح`,
+      'حُذف المستخدم محليًا فقط — تعذّر الحذف من Firestore',
+      cloudResult
+    );
+    toast(cloudOk ? 'تم حذف المستخدم بنجاح' : `حُذف محليًا فقط — تعذّر الحذف من Firestore: ${(cloudResult && cloudResult.error) || 'خطأ غير معروف'}`, cloudOk ? 'info' : 'error', cloudOk ? 3000 : 5000);
     render();
   }
 

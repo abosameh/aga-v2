@@ -30,6 +30,8 @@
     messages: 'contact_messages',
     events: 'audit_events',
     users: 'hospital_users',
+    requisitions: 'disbursement_vouchers',
+    invoices: 'inbound_vouchers',
   };
 
   let dbInstance = null;
@@ -172,6 +174,32 @@
     return { id, ...clean };
   }
 
+  async function saveDocument(collectionKey, id, payload) {
+    const settings = getSettings();
+    if (!settings.enabled) return { ok: false, disabled: true, error: 'خدمة Firestore غير مفعّلة في الإعدادات' };
+    if (!isConfigured(settings)) return { ok: false, disabled: true, error: 'Firebase غير مُعدّ (apiKey/projectId مفقود)' };
+    try {
+      const result = await upsertDocument(collectionKey, id, payload);
+      if (!result) return { ok: false, disabled: true, error: 'تعذّر تهيئة اتصال Firestore' };
+      return { ok: true, id: result.id };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  }
+
+  async function removeDocument(collectionKey, id) {
+    const settings = getSettings();
+    if (!settings.enabled) return { ok: false, disabled: true, error: 'خدمة Firestore غير مفعّلة في الإعدادات' };
+    if (!isConfigured(settings)) return { ok: false, disabled: true, error: 'Firebase غير مُعدّ (apiKey/projectId مفقود)' };
+    try {
+      const result = await deleteDocument(collectionKey, id);
+      if (!result) return { ok: false, disabled: true, error: 'تعذّر تهيئة اتصال Firestore' };
+      return { ok: true, id };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  }
+
   async function deleteDocument(collectionKey, id) {
     const colName = COLLECTIONS[collectionKey] || collectionKey;
     const db = await init();
@@ -268,6 +296,8 @@
     testConnection,
     listCollection,
     upsertDocument,
+    saveDocument,
+    removeDocument,
     deleteDocument,
     pushAllLocalToCloud,
     pullAllCloudToLocal,

@@ -513,7 +513,41 @@
     if (window.renderInboundPage) window.renderInboundPage();
   }
 
+  let savingInvoiceToCloud = false;
+
+  function setVoucherSaveStatus(kind, message) {
+    const el = document.getElementById('voucher-save-status');
+    if (!el) return;
+    el.hidden = !message;
+    el.className = kind ? 'save-status-' + kind : '';
+    el.textContent = message || '';
+  }
+
+  async function saveInvoiceToFirestore(invoice, verb) {
+    const adapter = window.FIREBASE_ADAPTER;
+    if (!adapter || typeof adapter.saveDocument !== 'function') {
+      setVoucherSaveStatus('error', 'حُفظ إذن الإضافة محليًا فقط — خدمة Firestore غير متاحة في هذه الصفحة.');
+      return;
+    }
+    setVoucherSaveStatus('pending', 'جارٍ حفظ إذن الإضافة في Firestore…');
+    const jobs = [adapter.saveDocument('invoices', invoice.id, invoice)];
+    (invoice.items || []).forEach((line, idx) => {
+      const rec = window.StorageService ? window.StorageService.getById('inbound', `${invoice.id}-L${idx + 1}`) : null;
+      if (rec) jobs.push(adapter.saveDocument('inbound', rec.id, rec));
+      const item = window.StorageService ? window.StorageService.getById('items', line.itemId) : null;
+      if (item) jobs.push(adapter.saveDocument('items', item.id, item));
+    });
+    const results = await Promise.all(jobs);
+    const failed = results.find((r) => !r || !r.ok);
+    if (!failed) {
+      setVoucherSaveStatus('ok', `✓ تم ${verb} إذن الإضافة رقم ${invoice.invoiceNo} بنجاح في Firestore`);
+    } else {
+      setVoucherSaveStatus('error', `حُفظ إذن الإضافة محليًا فقط — تعذّر الحفظ في Firestore: ${failed.error || 'خطأ غير معروف'}`);
+    }
+  }
+
   async function saveInvoiceForm() {
+    if (savingInvoiceToCloud) return;
     const invoice = await buildInvoiceFromForm();
     if (!invoice) return;
     const invoices = readInvoices();
@@ -533,10 +567,14 @@
     syncInvoiceToStorageInbound(invoice);
     loadedInvoiceId = invoice.id;
     refreshSavedInvoiceSelect();
+    savingInvoiceToCloud = true;
+    try { await saveInvoiceToFirestore(invoice, 'حفظ'); }
+    finally { savingInvoiceToCloud = false; }
     toast(`تم حفظ إذن الإضافة رقم ${invoice.invoiceNo} وتحديث أرصدة المخزن`, 'success');
   }
 
   async function updateInvoiceForm() {
+    if (savingInvoiceToCloud) return;
     if (!loadedInvoiceId) {
       toast('اختر إذنًا محفوظًا من القائمة أولًا، ثم اضغط "تحديث".', 'warning');
       return;
@@ -566,10 +604,14 @@
     }
     syncInvoiceToStorageInbound(invoice, prev);
     refreshSavedInvoiceSelect();
+    savingInvoiceToCloud = true;
+    try { await saveInvoiceToFirestore(invoice, 'تحديث'); }
+    finally { savingInvoiceToCloud = false; }
     toast(`تم تحديث إذن الإضافة رقم ${invoice.invoiceNo}`, 'success');
   }
 
   function loadSavedInvoice(id) {
+    setVoucherSaveStatus(null, '');
     if (!id) { loadedInvoiceId = null; return; }
     const inv = readInvoices().find((i) => i.id === id);
     if (!inv) return;
@@ -607,6 +649,7 @@
   }
 
   function newInvoiceForm() {
+    setVoucherSaveStatus(null, '');
     loadedInvoiceId = null;
     const sel = document.getElementById('saved-invoice-select');
     if (sel) sel.value = '';

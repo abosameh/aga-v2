@@ -17,24 +17,22 @@
 
   function populateSelects() {
     const items = window.StorageService.getAll('items');
-    document.getElementById('outItemField').innerHTML =
-      items.map((i) => `<option value="${escapeHtml(i.id)}">[${escapeHtml(window.StorageService.inferStoreDept(i))}] صفحة ${escapeHtml(i.code)} — ${escapeHtml(i.name)} (المتاح: ${i.qty})</option>`).join('');
+    const itemField = document.getElementById('outItemField');
+    if (itemField) {
+      itemField.innerHTML = items.map((i) => `<option value="${escapeHtml(i.id)}">[${escapeHtml(window.StorageService.inferStoreDept(i))}] صفحة ${escapeHtml(i.code)} — ${escapeHtml(i.name)} (المتاح: ${i.qty})</option>`).join('');
+    }
 
     const depts = window.APP_CONFIG.departments;
-    document.getElementById('outDeptField').innerHTML =
-      depts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+    const deptField = document.getElementById('outDeptField');
+    if (deptField) {
+      deptField.innerHTML = depts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+    }
 
-    document.getElementById('outboundDeptFilter').innerHTML =
-      '<option value="">كل الأقسام</option>' +
-      depts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
-  }
-
-  function updateStockHint() {
-    const item = window.StorageService.getById('items', document.getElementById('outItemField').value);
-    const hint = document.getElementById('outStockHint');
-    if (!item) { hint.textContent = ''; return; }
-    hint.textContent = `الرصيد المتاح حالياً بالمخزن: ${formatNumber(item.qty)} ${item.unit}`;
-    hint.style.color = item.qty <= item.minQty ? 'var(--color-danger-text)' : 'var(--color-success-text)';
+    const filter = document.getElementById('outboundDeptFilter');
+    if (filter) {
+      filter.innerHTML = '<option value="">كل الأقسام</option>' +
+        depts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+    }
   }
 
   function getFiltered() {
@@ -83,7 +81,6 @@
         <td class="no-print">
           <div class="row-actions">
             <button type="button" class="btn btn-secondary btn-icon btn-sm" data-action="preview" data-id="${escapeHtml(m.id)}" title="معاينة إذن الصرف">${icon('eye', 'icon-sm')}</button>
-            <button type="button" class="btn btn-secondary btn-icon btn-sm" data-action="edit" data-id="${escapeHtml(m.id)}" title="تعديل">${icon('edit', 'icon-sm')}</button>
             <button type="button" class="btn btn-danger-soft btn-icon btn-sm" data-action="delete" data-id="${escapeHtml(m.id)}" title="حذف">${icon('trash', 'icon-sm')}</button>
           </div>
         </td>
@@ -96,36 +93,7 @@
       toast('صلاحية حسابك الحالية للعرض فقط', 'warning');
       return;
     }
-    populateSelects();
-    const list = window.StorageService.getAll('outbound');
-    document.getElementById('outboundForm').reset();
-    document.getElementById('outIdField').value = '';
-    document.getElementById('outVoucherField').value = `OUT-${new Date().getFullYear()}-${String(list.length + 1).padStart(3, '0')}`;
-    document.getElementById('outDateField').value = new Date().toISOString().slice(0, 10);
-    updateStockHint();
-    document.getElementById('outboundModalTitle').innerHTML = `${icon('arrowUp')} تسجيل إذن صرف جديد`;
-    openModal('outboundModal');
-  }
-
-  function openEditModal(id) {
-    if (!window.AuthService.hasPermission('canEdit')) {
-      toast('صلاحية حسابك الحالية للعرض فقط', 'warning');
-      return;
-    }
-    const rec = window.StorageService.getById('outbound', id);
-    if (!rec) return;
-    populateSelects();
-    document.getElementById('outIdField').value = rec.id;
-    document.getElementById('outVoucherField').value = rec.voucherNo;
-    document.getElementById('outDateField').value = rec.date;
-    document.getElementById('outItemField').value = rec.itemId;
-    document.getElementById('outQtyField').value = rec.qty;
-    document.getElementById('outDeptField').value = rec.department;
-    document.getElementById('outRecipientField').value = rec.recipient;
-    document.getElementById('outPurposeField').value = rec.purpose || '';
-    document.getElementById('outNotesField').value = rec.notes || '';
-    updateStockHint();
-    document.getElementById('outboundModalTitle').innerHTML = `${icon('edit')} تعديل إذن الصرف`;
+    if (typeof window.newRequisition === 'function') window.newRequisition();
     openModal('outboundModal');
   }
 
@@ -155,57 +123,6 @@
       </div>
     `;
     openModal('outVoucherPreviewModal');
-  }
-
-  function handleSave(e) {
-    e.preventDefault();
-    const id = document.getElementById('outIdField').value.trim();
-    const voucherNo = document.getElementById('outVoucherField').value.trim();
-    const date = document.getElementById('outDateField').value;
-    const itemId = document.getElementById('outItemField').value;
-    const item = window.StorageService.getById('items', itemId);
-    const qty = Number(document.getElementById('outQtyField').value);
-    const department = document.getElementById('outDeptField').value;
-    const recipient = document.getElementById('outRecipientField').value.trim();
-    const purpose = document.getElementById('outPurposeField').value.trim();
-    const notes = document.getElementById('outNotesField').value.trim();
-
-    if (!voucherNo || !item || qty <= 0 || !recipient) {
-      toast('يرجى استكمال الحقول المطلوبة وإدخال كمية أكبر من صفر', 'warning');
-      return;
-    }
-
-    const payload = { voucherNo, date, itemId, itemName: item.name, qty, department, recipient, purpose, notes };
-
-    if (id) {
-      const old = window.StorageService.getById('outbound', id);
-      if (old) {
-        if (old.itemId === itemId) {
-          const delta = Number(old.qty || 0) - qty;
-          const adj = window.StorageService.adjustItemStock(itemId, delta);
-          if (!adj.ok) { toast(adj.error, 'error'); return; }
-        } else {
-          // رد الكمية القديمة أولاً ثم خصم الجديدة
-          const check = Number(item.qty || 0) - qty;
-          if (check < 0) {
-            toast(`الرصيد المتاح (${item.qty}) غير كافٍ للصرف`, 'error');
-            return;
-          }
-          window.StorageService.adjustItemStock(old.itemId, Number(old.qty || 0));
-          window.StorageService.adjustItemStock(itemId, -qty);
-        }
-      }
-      window.StorageService.update('outbound', id, payload);
-      toast('تم تعديل إذن الصرف وتحديث الرصيد بنجاح', 'success');
-    } else {
-      const adj = window.StorageService.adjustItemStock(itemId, -qty);
-      if (!adj.ok) { toast(adj.error, 'error'); return; }
-      window.StorageService.add('outbound', { id: voucherNo, ...payload }, 'OUT');
-      toast(`تم حفظ إذن الصرف وخصم ${formatNumber(qty)} وحدة من المخزون`, 'success');
-    }
-
-    closeModal('outboundModal');
-    render();
   }
 
   async function handleDelete(id) {
@@ -244,8 +161,6 @@
     populateSelects();
 
     document.getElementById('addOutboundBtn').addEventListener('click', openAddModal);
-    document.getElementById('outboundForm').addEventListener('submit', handleSave);
-    document.getElementById('outItemField').addEventListener('change', updateStockHint);
     document.getElementById('exportOutboundCsvBtn').addEventListener('click', exportCsv);
 
     document.getElementById('outboundSearchInput').addEventListener('input', (e) => { state.search = e.target.value; render(); });
@@ -255,7 +170,6 @@
       const btn = e.target.closest('button[data-action]');
       if (!btn) return;
       if (btn.dataset.action === 'preview') previewVoucher(btn.dataset.id);
-      if (btn.dataset.action === 'edit') openEditModal(btn.dataset.id);
       if (btn.dataset.action === 'delete') handleDelete(btn.dataset.id);
     });
 

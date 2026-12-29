@@ -12,6 +12,36 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/pages.css">
+  <style>
+    .admin-cloud-status {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      border: 1.5px solid transparent;
+    }
+    .admin-cloud-status.save-status-pending {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #92400e;
+    }
+    .admin-cloud-status.save-status-ok {
+      background: #dcfce7;
+      border-color: #16a34a;
+      color: #166534;
+    }
+    .admin-cloud-status.save-status-error {
+      background: #fee2e2;
+      border-color: #dc2626;
+      color: #991b1b;
+    }
+    #admin-cloud-status {
+      margin-bottom: var(--space-6);
+    }
+    #user-save-status {
+      margin-bottom: var(--space-4);
+    }
+  </style>
 </head>
 <body data-page="admin">
   <header id="appHeader"></header>
@@ -101,6 +131,8 @@
           <span data-icon="clock"></span> سجل النشاط والأحداث
         </button>
       </div>
+
+      <div id="admin-cloud-status" class="admin-cloud-status" role="status" aria-live="polite" hidden></div>
 
       <!-- TAB 1: Users & Permissions -->
       <section id="tabPanelUsers" class="card">
@@ -263,6 +295,7 @@ service cloud.firestore {
       </div>
       <form id="userForm" novalidate>
         <div class="modal-body">
+          <div id="user-save-status" class="admin-cloud-status" role="status" aria-live="polite" hidden></div>
           <input type="hidden" id="userIdField">
           <div class="form-grid">
             <div class="form-group">
